@@ -8,6 +8,6 @@ public class CampusController {
 
     @GetMapping("/")
     public String hello() {
-        return "Welcome to Smart Campus Operations!";
+        return "Welcome to Smart Campus Operations Baby !";
     }
 }
