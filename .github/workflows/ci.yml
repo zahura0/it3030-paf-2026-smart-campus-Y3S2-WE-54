@@ -6,21 +6,22 @@ on:
 
 jobs:
   build:
-    name: Maven Build
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: CampusOps
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21
+      - name: Set up Java 17 and cache Maven dependencies
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
           cache: maven
 
-      - name: Build with Maven
-        working-directory: CampusOps
-        run: mvn clean install
+      - name: Build and test with Maven
+        run: mvn clean verify
 
