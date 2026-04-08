@@ -19,9 +19,10 @@ export default function Login() {
         backgroundSize: '80px 80px',
       }} />
 
-      {/* Floating glow orbs */}
-      <div className="fixed top-[-10%] left-[-5%] w-[500px] h-[500px] rounded-full bg-neon/10 blur-[120px] animate-float-slow pointer-events-none" />
-      <div className="fixed bottom-[-10%] right-[-5%] w-[400px] h-[400px] rounded-full bg-neon/5 blur-[100px] animate-float-slower pointer-events-none" />
+      {/* Glowing blobs */}
+      <div className="fixed top-[-15%] left-[-10%] w-[600px] h-[600px] rounded-full bg-neon/30 blur-[150px] animate-blob-1 pointer-events-none" />
+      <div className="fixed bottom-[-15%] right-[-10%] w-[500px] h-[500px] rounded-full bg-neon/20 blur-[130px] animate-blob-2 pointer-events-none" />
+      <div className="fixed top-[40%] left-[50%] w-[350px] h-[350px] rounded-full bg-emerald-400/15 blur-[100px] animate-blob-3 pointer-events-none" />
 
       <div className="w-full max-w-[420px] relative z-10">
         {/* Brand */}

@@ -23,13 +23,24 @@ html, body, #root {
 
 /* Neon glow keyframes */
 @keyframes float {
-  0%, 100% { transform: translateY(0px) scale(1); opacity: 0.15; }
-  50% { transform: translateY(-20px) scale(1.05); opacity: 0.25; }
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-30px) scale(1.08); }
+}
+
+@keyframes float-reverse {
+  0%, 100% { transform: translateY(0px) scale(1.05); }
+  50% { transform: translateY(25px) scale(0.95); }
+}
+
+@keyframes blob-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(1) translate(0, 0); }
+  33% { opacity: 0.5; transform: scale(1.1) translate(10px, -15px); }
+  66% { opacity: 0.3; transform: scale(0.95) translate(-10px, 10px); }
 }
 
 @keyframes grid-fade {
   0%, 100% { opacity: 0.03; }
-  50% { opacity: 0.06; }
+  50% { opacity: 0.07; }
 }
 
 @keyframes shimmer {
@@ -39,7 +50,7 @@ html, body, #root {
 
 @keyframes border-glow {
   0%, 100% { border-color: rgba(57, 255, 20, 0.1); }
-  50% { border-color: rgba(57, 255, 20, 0.3); }
+  50% { border-color: rgba(57, 255, 20, 0.35); }
 }
 
 .animate-float-slow {
@@ -47,7 +58,19 @@ html, body, #root {
 }
 
 .animate-float-slower {
-  animation: float 8s ease-in-out infinite 2s;
+  animation: float-reverse 8s ease-in-out infinite;
+}
+
+.animate-blob-1 {
+  animation: blob-pulse 7s ease-in-out infinite;
+}
+
+.animate-blob-2 {
+  animation: blob-pulse 9s ease-in-out infinite 2s;
+}
+
+.animate-blob-3 {
+  animation: blob-pulse 11s ease-in-out infinite 4s;
 }
 
 .animate-grid-fade {
