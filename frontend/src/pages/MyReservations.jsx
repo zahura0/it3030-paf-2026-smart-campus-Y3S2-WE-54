@@ -65,7 +65,6 @@ const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 export default function MyReservations() {
   const [currentWeek, setCurrentWeek] = useState(new Date('2026-04-08'))
   const [selectedCategory, setSelectedCategory] = useState('All Categories')
-  const [view, setView] = useState('calendar') // 'calendar' | 'list'
 
   const weekDays = getDaysOfWeek(currentWeek)
 
@@ -113,37 +112,6 @@ export default function MyReservations() {
           <p className="mt-2 text-primary/40 max-w-lg">View and manage your resource reservations across all categories.</p>
         </div>
 
-        {/* Quick Stats */}
-        <div className="grid grid-cols-3 gap-4 mb-8">
-          <div className="bg-white rounded-2xl border border-primary/5 p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center">
-              <span className="w-3 h-3 rounded-full bg-green-500 animate-pulse" />
-            </div>
-            <div>
-              <p className="text-xl font-bold text-primary">{active}</p>
-              <p className="text-xs text-primary/40">Active Now</p>
-            </div>
-          </div>
-          <div className="bg-white rounded-2xl border border-primary/5 p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center">
-              <svg className="w-5 h-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" /></svg>
-            </div>
-            <div>
-              <p className="text-xl font-bold text-primary">{upcoming}</p>
-              <p className="text-xs text-primary/40">Upcoming</p>
-            </div>
-          </div>
-          <div className="bg-white rounded-2xl border border-primary/5 p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center">
-              <svg className="w-5 h-5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z" /></svg>
-            </div>
-            <div>
-              <p className="text-xl font-bold text-primary">{inQueue}</p>
-              <p className="text-xs text-primary/40">In Queue</p>
-            </div>
-          </div>
-        </div>
-
         {/* Controls Bar */}
         <div className="bg-white rounded-2xl border border-primary/5 p-4 mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           {/* Left: Week nav */}
@@ -171,27 +139,10 @@ export default function MyReservations() {
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
-            <div className="flex gap-1 bg-light-input border border-primary/10 rounded-xl p-1">
-              <button
-                onClick={() => setView('calendar')}
-                className={`p-2 rounded-lg transition-all ${view === 'calendar' ? 'bg-primary text-white shadow-sm' : 'text-primary/40 hover:text-primary'}`}
-                title="Calendar View"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" /></svg>
-              </button>
-              <button
-                onClick={() => setView('list')}
-                className={`p-2 rounded-lg transition-all ${view === 'list' ? 'bg-primary text-white shadow-sm' : 'text-primary/40 hover:text-primary'}`}
-                title="List View"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 6.75h12M8.25 12h12m-12 5.25h12M3.75 6.75h.007v.008H3.75V6.75Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0ZM3.75 12h.007v.008H3.75V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm-.375 5.25h.007v.008H3.75v-.008Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z" /></svg>
-              </button>
-            </div>
           </div>
         </div>
 
         {/* ========== CALENDAR VIEW ========== */}
-        {view === 'calendar' && (
           <div className="bg-white rounded-2xl border border-primary/5 overflow-hidden">
             {/* Day headers */}
             <div className="grid grid-cols-8 border-b border-primary/5">
@@ -259,65 +210,6 @@ export default function MyReservations() {
               ))}
             </div>
           </div>
-        )}
-
-        {/* ========== LIST VIEW ========== */}
-        {view === 'list' && (
-          <div className="space-y-3">
-            {filtered.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-primary/5 py-16 text-center">
-                <p className="text-primary/40 text-sm">No reservations found</p>
-              </div>
-            ) : (
-              filtered.map((r) => (
-                <div
-                  key={r.id}
-                  className="bg-white rounded-2xl border border-primary/5 p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4 hover:shadow-md transition-shadow"
-                >
-                  {/* Color dot */}
-                  <div className={`w-3 h-3 rounded-full shrink-0 ${categoryColor[r.category]}`} />
-
-                  {/* Info */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <h3 className="text-sm font-bold text-primary truncate">{r.resource}</h3>
-                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 ${statusColor[r.status]}`}>
-                        {r.status}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-primary/40">
-                      <span className="font-mono">{r.resourceId}</span>
-                      <span>{r.category}</span>
-                      <span className="flex items-center gap-1">
-                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5M3.75 3v18m16.5-18v18M5.25 3h13.5M6 6.75h1.5M6 10.5h1.5M6 14.25h1.5M13.5 6.75h1.5M13.5 10.5h1.5M13.5 14.25h1.5" /></svg>
-                        {r.building}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Date & Time */}
-                  <div className="text-right shrink-0">
-                    <p className="text-sm font-semibold text-primary">
-                      {new Date(r.date + 'T00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-                    </p>
-                    <p className="text-xs text-primary/40 mt-0.5">{r.startTime} – {r.endTime}</p>
-                  </div>
-
-                  {/* Action */}
-                  {r.status === 'Active' || r.status === 'Upcoming' ? (
-                    <button className="px-4 py-2 rounded-xl text-xs font-semibold border border-red-200 text-red-600 hover:bg-red-50 transition-colors shrink-0">
-                      Cancel
-                    </button>
-                  ) : r.status === 'In Queue' ? (
-                    <button className="px-4 py-2 rounded-xl text-xs font-semibold border border-amber-200 text-amber-600 hover:bg-amber-50 transition-colors shrink-0">
-                      Leave Queue
-                    </button>
-                  ) : null}
-                </div>
-              ))
-            )}
-          </div>
-        )}
 
         {/* Legend */}
         <div className="mt-8 flex flex-wrap items-center gap-4">
