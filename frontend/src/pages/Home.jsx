@@ -121,7 +121,8 @@ export default function Home() {
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {resources.map((r) => (
-              <div
+              <Link
+                to="/resources"
                 key={r.name}
                 className="card-glass rounded-2xl p-6 group hover:border-accent-orange/25 transition-all duration-300 cursor-pointer"
               >
@@ -143,7 +144,7 @@ export default function Home() {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
                   </svg>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </div>

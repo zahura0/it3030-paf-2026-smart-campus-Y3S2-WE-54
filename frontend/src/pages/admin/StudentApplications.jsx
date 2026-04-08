@@ -22,10 +22,22 @@ const facultyBadge = {
   'Faculty of Engineering': 'bg-cyan-50 text-cyan-700',
 }
 
+const rejectionReasons = [
+  'Invalid student ID or mismatched records',
+  'Incomplete or missing required documents',
+  'Duplicate application detected',
+  'Student ID photo is unclear or unreadable',
+  'Contact information could not be verified',
+]
+
 export default function StudentApplications() {
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('All')
   const [students, setStudents] = useState(sampleStudents)
+  const [rejectTarget, setRejectTarget] = useState(null)
+  const [rejectReason, setRejectReason] = useState('')
+  const [customReason, setCustomReason] = useState('')
+  const [emailSent, setEmailSent] = useState(false)
 
   const filtered = students.filter((s) => {
     const q = search.toLowerCase()
@@ -39,6 +51,27 @@ export default function StudentApplications() {
 
   const updateStatus = (id, newStatus) => {
     setStudents(students.map((s) => (s.id === id ? { ...s, status: newStatus } : s)))
+  }
+
+  const openRejectModal = (student) => {
+    setRejectTarget(student)
+    setRejectReason('')
+    setCustomReason('')
+    setEmailSent(false)
+  }
+
+  const confirmReject = () => {
+    const reason = rejectReason === 'custom' ? customReason : rejectReason
+    if (!reason.trim()) return
+    setStudents(students.map((s) => (s.id === rejectTarget.id ? { ...s, status: 'Rejected', rejectionReason: reason } : s)))
+    setEmailSent(true)
+  }
+
+  const closeRejectModal = () => {
+    setRejectTarget(null)
+    setRejectReason('')
+    setCustomReason('')
+    setEmailSent(false)
   }
 
   const pendingCount = students.filter((s) => s.status === 'Pending').length
@@ -168,7 +201,7 @@ export default function StudentApplications() {
                             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
                           </button>
                           <button
-                            onClick={() => updateStatus(s.id, 'Rejected')}
+                            onClick={() => openRejectModal(s)}
                             className="p-2 rounded-lg hover:bg-red-50 text-primary/40 hover:text-red-500 transition-colors"
                             title="Reject"
                           >
@@ -192,6 +225,153 @@ export default function StudentApplications() {
           </div>
         )}
       </div>
+
+      {/* Rejection Reason Modal */}
+      {rejectTarget && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={closeRejectModal}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full" onClick={(e) => e.stopPropagation()}>
+            {!emailSent ? (
+              <>
+                {/* Modal Header */}
+                <div className="px-6 pt-6 pb-4">
+                  <div className="flex items-center gap-3 mb-1">
+                    <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center">
+                      <svg className="w-5 h-5 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" /></svg>
+                    </div>
+                    <div>
+                      <h2 className="text-base font-bold text-gray-900">Reject Application</h2>
+                      <p className="text-xs text-gray-400">This action will notify the student via email</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Student Info */}
+                <div className="px-6 pb-4">
+                  <div className="bg-gray-50 rounded-xl p-3 flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
+                      <span className="text-xs font-bold text-primary">{rejectTarget.fullName.charAt(0)}</span>
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900">{rejectTarget.fullName}</p>
+                      <p className="text-xs text-gray-400">{rejectTarget.studentId} &middot; {rejectTarget.studentEmail}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Reason Selection */}
+                <div className="px-6 pb-4">
+                  <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Reason for Rejection</label>
+                  <div className="mt-2 space-y-2">
+                    {rejectionReasons.map((reason) => (
+                      <label
+                        key={reason}
+                        className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
+                          rejectReason === reason
+                            ? 'border-red-300 bg-red-50/50'
+                            : 'border-gray-100 hover:border-gray-200 hover:bg-gray-50/50'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="rejectReason"
+                          checked={rejectReason === reason}
+                          onChange={() => setRejectReason(reason)}
+                          className="accent-red-500"
+                        />
+                        <span className="text-sm text-gray-700">{reason}</span>
+                      </label>
+                    ))}
+                    <label
+                      className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
+                        rejectReason === 'custom'
+                          ? 'border-red-300 bg-red-50/50'
+                          : 'border-gray-100 hover:border-gray-200 hover:bg-gray-50/50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="rejectReason"
+                        checked={rejectReason === 'custom'}
+                        onChange={() => setRejectReason('custom')}
+                        className="accent-red-500"
+                      />
+                      <span className="text-sm text-gray-700">Other (specify below)</span>
+                    </label>
+                    {rejectReason === 'custom' && (
+                      <textarea
+                        value={customReason}
+                        onChange={(e) => setCustomReason(e.target.value)}
+                        placeholder="Enter the specific reason for rejection..."
+                        rows={3}
+                        className="w-full mt-1 px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-700 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-red-200 focus:border-red-300 resize-none"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {/* Email Preview */}
+                <div className="px-6 pb-4">
+                  <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start gap-2.5">
+                    <svg className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" /></svg>
+                    <div>
+                      <p className="text-xs font-semibold text-amber-800">Email notification will be sent to:</p>
+                      <p className="text-xs text-amber-700 mt-0.5">{rejectTarget.studentEmail}</p>
+                      <p className="text-xs text-amber-600 mt-1">The student will be informed of the rejection reason and invited to re-apply with corrected information.</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="px-6 pb-6 flex gap-2">
+                  <button
+                    onClick={closeRejectModal}
+                    className="flex-1 px-4 py-2.5 rounded-xl text-sm font-medium border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={confirmReject}
+                    disabled={!rejectReason || (rejectReason === 'custom' && !customReason.trim())}
+                    className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold bg-red-500 text-white hover:bg-red-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Reject & Send Email
+                  </button>
+                </div>
+              </>
+            ) : (
+              /* Email Sent Confirmation */
+              <div className="px-6 py-8 text-center">
+                <div className="w-14 h-14 rounded-full bg-green-50 flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-7 h-7 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
+                </div>
+                <h3 className="text-lg font-bold text-gray-900">Application Rejected</h3>
+                <p className="text-sm text-gray-500 mt-1 mb-4">The student has been notified via email</p>
+
+                <div className="bg-gray-50 rounded-xl p-4 text-left mb-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <svg className="w-4 h-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 3.75H6.912a2.25 2.25 0 0 0-2.15 1.588L2.35 13.177a2.25 2.25 0 0 0-.1.661V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 0 0-2.15-1.588H15M2.25 13.5h3.86a2.25 2.25 0 0 1 2.012 1.244l.256.512a2.25 2.25 0 0 0 2.013 1.244h3.218a2.25 2.25 0 0 0 2.013-1.244l.256-.512a2.25 2.25 0 0 1 2.013-1.244h3.859" /></svg>
+                    <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Email Sent</span>
+                  </div>
+                  <p className="text-sm text-gray-700"><span className="font-medium">To:</span> {rejectTarget.studentEmail}</p>
+                  <p className="text-sm text-gray-700 mt-1"><span className="font-medium">Subject:</span> Application Status Update — Action Required</p>
+                  <p className="text-sm text-gray-500 mt-2"><span className="font-medium text-gray-700">Reason:</span> {rejectReason === 'custom' ? customReason : rejectReason}</p>
+                </div>
+
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-left mb-5">
+                  <p className="text-xs text-blue-700"><span className="font-semibold">Re-apply link included:</span> The student can re-submit their application with corrected details through the sign-up page.</p>
+                </div>
+
+                <button
+                  onClick={closeRejectModal}
+                  className="px-6 py-2.5 rounded-xl text-sm font-semibold bg-primary text-white hover:bg-primary/90 transition-colors"
+                >
+                  Done
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
