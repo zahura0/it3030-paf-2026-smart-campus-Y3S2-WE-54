@@ -148,7 +148,7 @@ export default function StudentApplications() {
                     </span>
                   </td>
                   <td className="px-5 py-4 hidden xl:table-cell">
-                    <p className="text-xs text-primary/60 max-w-[200px] truncate" title={s.programme}>{s.programme}</p>
+                    <p className="text-xs text-primary/60 max-w-50 truncate" title={s.programme}>{s.programme}</p>
                   </td>
                   <td className="px-5 py-4">
                     <span className={`text-xs font-medium px-3 py-1 rounded-full border ${statusColor[s.status]}`}>{s.status}</span>

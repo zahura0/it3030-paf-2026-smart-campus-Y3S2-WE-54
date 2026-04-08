@@ -20,11 +20,11 @@ export default function Login() {
       }} />
 
       {/* Glowing blobs */}
-      <div className="fixed top-[-10%] left-[-8%] w-[700px] h-[700px] rounded-full bg-primary opacity-[0.18] blur-[100px] pointer-events-none" />
-      <div className="fixed bottom-[-12%] right-[-8%] w-[550px] h-[550px] rounded-full bg-accent-orange opacity-[0.22] blur-[100px] pointer-events-none" />
-      <div className="fixed top-[35%] left-[55%] w-[400px] h-[400px] rounded-full bg-accent-gold opacity-[0.22] blur-[80px] pointer-events-none" />
+      <div className="fixed top-[-10%] left-[-8%] w-175 h-175 rounded-full bg-primary opacity-[0.18] blur-[100px] pointer-events-none" />
+      <div className="fixed bottom-[-12%] right-[-8%] w-137.5 h-137.5 rounded-full bg-accent-orange opacity-[0.22] blur-[100px] pointer-events-none" />
+      <div className="fixed top-[35%] left-[55%] w-100 h-100 rounded-full bg-accent-gold opacity-[0.22] blur-[80px] pointer-events-none" />
 
-      <div className="w-full max-w-[420px] relative z-10">
+      <div className="w-full max-w-105 relative z-10">
         {/* Brand */}
         <div className="text-center mb-10">
           <h1 className="text-4xl font-extrabold text-primary tracking-tight leading-none">
@@ -105,9 +105,9 @@ export default function Login() {
 
           {/* Divider */}
           <div className="flex items-center gap-4 my-7">
-            <div className="flex-1 h-px bg-gradient-to-r from-transparent via-primary/10 to-transparent" />
+            <div className="flex-1 h-px bg-linear-to-r from-transparent via-primary/10 to-transparent" />
             <span className="text-[11px] text-primary/30 uppercase tracking-[0.15em] font-medium">or continue with</span>
-            <div className="flex-1 h-px bg-gradient-to-r from-transparent via-primary/10 to-transparent" />
+            <div className="flex-1 h-px bg-linear-to-r from-transparent via-primary/10 to-transparent" />
           </div>
 
           {/* Social */}
