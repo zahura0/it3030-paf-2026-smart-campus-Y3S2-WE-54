@@ -3,6 +3,7 @@ import Login from './pages/Login'
 import SignUp from './pages/SignUp'
 import Home from './pages/Home'
 import Resources from './pages/Resources'
+import MyReservations from './pages/MyReservations'
 import MainLayout from './layouts/MainLayout'
 import AdminLayout from './layouts/AdminLayout'
 import Dashboard from './pages/admin/Dashboard'
@@ -27,6 +28,7 @@ function App() {
         <Route path="/signup" element={<SignUp />} />
         <Route path="/home" element={<Home />} />
         <Route path="/resources" element={<Resources />} />
+        <Route path="/reservations" element={<MyReservations />} />
       </Route>
 
       {/* Admin layout with sidebar */}

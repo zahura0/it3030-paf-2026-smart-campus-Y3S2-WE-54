@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 const navLinks = [
   { to: '/home', label: 'Home' },
   { to: '/resources', label: 'Resources' },
-  { to: '/reservations', label: 'My Reservations' },
+  { to: '/reservations', label: 'Reservation Calendar' },
 ]
 
 export default function Header() {

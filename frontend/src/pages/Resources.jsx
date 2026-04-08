@@ -283,9 +283,17 @@ export default function Resources() {
                           Reserve Now
                         </Link>
                       ) : item.status === 'Booked' ? (
-                        <button disabled className="w-full py-2.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-400 cursor-not-allowed">
-                          Currently Booked
-                        </button>
+                        <div className="flex gap-2">
+                          <button disabled className="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-400 cursor-not-allowed">
+                            Booked
+                          </button>
+                          <Link
+                            to="/login"
+                            className="flex-1 block text-center py-2.5 rounded-xl text-xs font-semibold bg-accent-orange text-white hover:bg-accent-orange/90 transition-colors"
+                          >
+                            Get in Line
+                          </Link>
+                        </div>
                       ) : (
                         <button disabled className="w-full py-2.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-400 cursor-not-allowed">
                           Under Maintenance
