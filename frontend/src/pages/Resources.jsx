@@ -4,7 +4,9 @@ import { Link } from 'react-router-dom'
 import booksImg from '../assets/categories/books.png'
 import cameraImg from '../assets/categories/camera.webp'
 import chairImg from '../assets/categories/chair.webp'
+import computerImg from '../assets/categories/computer.png'
 import labImg from '../assets/categories/lab.webp'
+import sportsImg from '../assets/categories/sports.webp'
 
 const categories = [
   {
@@ -23,7 +25,7 @@ const categories = [
   },
   {
     name: 'Computer Labs',
-    image: labImg,
+    image: computerImg,
     accent: 'from-purple-500 to-violet-600',
     badge: 'bg-purple-100 text-purple-700',
     items: [
@@ -76,9 +78,9 @@ const categories = [
   },
   {
     name: 'Sports & Recreation',
-    image: booksImg,
-    accent: 'from-green-500 to-emerald-600',
-    badge: 'bg-green-100 text-green-700',
+    image: sportsImg,
+    accent: 'from-purple-500 to-violet-600',
+    badge: 'bg-purple-100 text-purple-700',
     items: [
       { id: 'SR-001', name: 'Indoor Badminton Court', building: 'Sports Complex', floor: 'Ground Floor', capacity: 4, status: 'Available' },
       { id: 'SR-002', name: 'Table Tennis Room', building: 'Sports Complex', floor: 'Ground Floor', capacity: 8, status: 'Available' },

@@ -1,4 +1,10 @@
 import { Link } from 'react-router-dom'
+import booksImg from '../assets/categories/books.png'
+import cameraImg from '../assets/categories/camera.webp'
+import chairImg from '../assets/categories/chair.webp'
+import computerImg from '../assets/categories/computer.png'
+import labImg from '../assets/categories/lab.webp'
+import sportsImg from '../assets/categories/sports.webp'
 
 const resources = [
   {
@@ -75,8 +81,8 @@ export default function Home() {
     <div>
       {/* Hero Section */}
       <section className="relative py-20 sm:py-28 lg:py-36">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row items-start lg:items-stretch gap-8">
+          <div className="max-w-3xl flex-1">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/5 border border-primary/15 mb-6">
               <span className="w-1.5 h-1.5 rounded-full bg-accent-orange animate-pulse" />
               <span className="text-xs text-primary/70 font-medium tracking-wide">Campus Resource Management</span>
@@ -103,6 +109,15 @@ export default function Home() {
                 Browse Resources
               </Link>
             </div>
+          </div>
+          {/* Category Images - right side */}
+          <div className="hidden lg:flex flex-col flex-1 items-end justify-center relative min-h-[340px]">
+            <img src={booksImg} alt="Lecture Halls" className="w-42 h-42 absolute top-0 right-15 rotate-6" style={{zIndex:2}} />
+            <img src={computerImg} alt="Computer Labs" className="w-39 h-39 absolute top-34 -right-14 -rotate-12" style={{zIndex:3}} />
+            <img src={cameraImg} alt="AV Equipment" className="w-34 h-34 absolute top-40 right-24 rotate-3" style={{zIndex:1}} />
+            <img src={labImg} alt="Lab Equipment" className="w-38 h-38 absolute top-10 right-52 -rotate-3" style={{zIndex:2}} />
+            <img src={chairImg} alt="Furniture" className="w-50 h-50 absolute top-72 right-10 rotate-12" style={{zIndex:1}} />
+            <img src={sportsImg} alt="Sports" className="w-75 h-48 absolute top-50 right-40 -rotate-6" style={{zIndex:2}} />
           </div>
         </div>
       </section>
