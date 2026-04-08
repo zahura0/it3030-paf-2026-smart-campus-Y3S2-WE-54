@@ -1,6 +1,29 @@
 ﻿import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
+function InputField({ label, icon, name, type = 'text', placeholder, value, onChange, children }) {
+  return (
+    <div>
+      <label className="block text-xs font-semibold text-primary/60 mb-2 uppercase tracking-wider">{label}</label>
+      <div className="relative">
+        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+          {icon}
+        </div>
+        <input
+          type={type}
+          name={name}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          className="input-focus w-full pl-12 pr-4 py-3.5 bg-light-input border border-light-border rounded-2xl text-primary placeholder-primary/30 focus:outline-none transition-all duration-300 text-sm"
+          required
+        />
+        {children}
+      </div>
+    </div>
+  )
+}
+
 export default function SignUp() {
   const [form, setForm] = useState({ fullName: '', studentEmail: '', studentId: '', contactNumber: '', faculty: '', programme: '', password: '', confirmPassword: '' })
   const [showPw, setShowPw] = useState(false)
@@ -51,6 +74,16 @@ export default function SignUp() {
     } else if (name === 'studentId') {
       const digits = value.replace(/\D/g, '').slice(0, 8)
       setForm({ ...form, studentId: digits })
+    } else if (name === 'contactNumber') {
+      const digits = value.replace(/\D/g, '').slice(0, 9)
+      setForm({ ...form, contactNumber: digits })
+    } else if (name === 'fullName') {
+      const letters = value.replace(/[^a-zA-Z\s]/g, '').slice(0, 50)
+      setForm({ ...form, fullName: letters })
+    } else if (name === 'studentEmail') {
+      setForm({ ...form, studentEmail: value.slice(0, 50) })
+    } else if (name === 'password' || name === 'confirmPassword') {
+      setForm({ ...form, [name]: value.slice(0, 30) })
     } else {
       setForm({ ...form, [name]: value })
     }
@@ -92,27 +125,6 @@ export default function SignUp() {
     if (/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(p)) return { w: '100%', c: 'bg-primary', t: 'Strong' }
     return { w: '75%', c: 'bg-green-400', t: 'Good' }
   })()
-
-  const InputField = ({ label, icon, name, type = 'text', placeholder, children }) => (
-    <div>
-      <label className="block text-xs font-semibold text-primary/60 mb-2 uppercase tracking-wider">{label}</label>
-      <div className="relative">
-        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-          {icon}
-        </div>
-        <input
-          type={type}
-          name={name}
-          value={form[name]}
-          onChange={handleChange}
-          placeholder={placeholder}
-          className="input-focus w-full pl-12 pr-4 py-3.5 bg-light-input border border-light-border rounded-2xl text-primary placeholder-primary/30 focus:outline-none transition-all duration-300 text-sm"
-          required
-        />
-        {children}
-      </div>
-    </div>
-  )
 
   const iconClass = "w-5 h-5 text-primary/30"
 
@@ -169,11 +181,11 @@ export default function SignUp() {
               <>
             {/* Row 1 */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <InputField label="Full Name" name="fullName" placeholder="John Doe"
+              <InputField label="Full Name" name="fullName" placeholder="John Doe" value={form.fullName} onChange={handleChange}
                 icon={<svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" /></svg>}
               />
 
-              <InputField label="Student Email" name="studentEmail" type="email" placeholder="you@campus.edu"
+              <InputField label="Student Email" name="studentEmail" type="email" placeholder="you@campus.edu" value={form.studentEmail} onChange={handleChange}
                 icon={<svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" /></svg>}
               />
             </div>
@@ -264,7 +276,7 @@ export default function SignUp() {
                 )}
               </div>
 
-              <InputField label="Contact Number" name="contactNumber" type="tel" placeholder="07X XXXX XXX"
+              <InputField label="Contact Number" name="contactNumber" type="tel" placeholder="07X XXXX XXX" value={form.contactNumber} onChange={handleChange}
                 icon={<svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z" /></svg>}
               />
             </div>
@@ -307,7 +319,7 @@ export default function SignUp() {
 
               {/* Confirm Password */}
               <div>
-                <InputField label="Confirm Password" name="confirmPassword" type="password" placeholder="Re-enter your password"
+                <InputField label="Confirm Password" name="confirmPassword" type="password" placeholder="Re-enter your password" value={form.confirmPassword} onChange={handleChange}
                   icon={<svg className={iconClass} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" /></svg>}
                 />
                 {form.confirmPassword && form.password !== form.confirmPassword && (
