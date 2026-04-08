@@ -7,12 +7,10 @@ import MainLayout from './layouts/MainLayout'
 function App() {
   return (
     <Routes>
-      {/* Auth pages (no header/footer) */}
-      <Route path="/login" element={<Login />} />
-      <Route path="/signup" element={<SignUp />} />
-
       {/* Main layout with header & footer */}
       <Route element={<MainLayout />}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<SignUp />} />
         <Route path="/home" element={<Home />} />
       </Route>
 
