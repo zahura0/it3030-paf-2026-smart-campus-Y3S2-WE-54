@@ -53,18 +53,13 @@ export default function SignUp() {
       }} />
 
       {/* Glowing blobs */}
-      <div className="fixed top-[-15%] right-[-10%] w-[600px] h-[600px] rounded-full bg-neon/30 blur-[150px] animate-blob-1 pointer-events-none" />
-      <div className="fixed bottom-[-15%] left-[-10%] w-[500px] h-[500px] rounded-full bg-neon/20 blur-[130px] animate-blob-2 pointer-events-none" />
-      <div className="fixed top-[50%] right-[50%] w-[350px] h-[350px] rounded-full bg-emerald-400/15 blur-[100px] animate-blob-3 pointer-events-none" />
+      <div className="fixed top-[-10%] right-[-8%] w-[700px] h-[700px] rounded-full bg-neon opacity-[0.12] blur-[150px] pointer-events-none" />
+      <div className="fixed bottom-[-12%] left-[-8%] w-[550px] h-[550px] rounded-full bg-neon opacity-[0.09] blur-[160px] pointer-events-none" />
+      <div className="fixed top-[45%] right-[55%] w-[400px] h-[400px] rounded-full bg-emerald-400 opacity-[0.07] blur-[120px] pointer-events-none" />
 
       <div className="w-full max-w-[420px] relative z-10 py-10">
         {/* Brand */}
         <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-neon/5 border border-neon/15 mb-5 animate-border-glow">
-            <svg className="w-10 h-10 text-neon" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M18 18.72a9.094 9.094 0 0 0 3.741-.479 3 3 0 0 0-4.682-2.72m.94 3.198.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0 1 12 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 0 1 6 18.719m12 0a5.971 5.971 0 0 0-.941-3.197m0 0A5.995 5.995 0 0 0 12 12.75a5.995 5.995 0 0 0-5.058 2.772m0 0a3 3 0 0 0-4.681 2.72 8.986 8.986 0 0 0 3.74.477m.94-3.197a5.971 5.971 0 0 0-.94 3.197M15 6.75a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm6 3a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Zm-13.5 0a2.25 2.25 0 1 1-4.5 0 2.25 2.25 0 0 1 4.5 0Z" />
-            </svg>
-          </div>
           <h1 className="text-4xl font-extrabold text-white tracking-tight leading-none">
             Campus<span className="text-neon">OPS</span>
           </h1>
