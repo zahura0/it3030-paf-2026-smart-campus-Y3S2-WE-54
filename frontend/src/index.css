@@ -1,31 +1,32 @@
 @import "tailwindcss";
 
 @theme {
-  --color-neon: #39ff14;
-  --color-neon-dim: #2bc40e;
-  --color-dark-bg: #010102;
-  --color-dark-card: #070709;
-  --color-dark-input: #040406;
-  --color-dark-border: #111120;
-  --color-dark-border-hover: #1a1a30;
+  --color-primary: #00007b;
+  --color-accent-orange: #ff7300;
+  --color-accent-gold: #fda733;
+  --color-light-bg: #ffffff;
+  --color-light-card: #ffffff;
+  --color-light-input: #f8f9fb;
+  --color-light-border: #e0e2e8;
+  --color-light-border-hover: #c8cad2;
 }
 
 html, body, #root {
   margin: 0;
   padding: 0;
   min-height: 100vh;
-  background: var(--color-dark-bg);
+  background: var(--color-light-bg);
   font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 
 
 @keyframes grid-fade {
-  0%, 100% { opacity: 0.015; }
-  50% { opacity: 0.035; }
+  0%, 100% { opacity: 0.03; }
+  50% { opacity: 0.06; }
 }
 
 @keyframes shimmer {
@@ -34,8 +35,8 @@ html, body, #root {
 }
 
 @keyframes border-glow {
-  0%, 100% { border-color: rgba(57, 255, 20, 0.1); }
-  50% { border-color: rgba(57, 255, 20, 0.35); }
+  0%, 100% { border-color: rgba(0, 0, 123, 0.15); }
+  50% { border-color: rgba(0, 0, 123, 0.35); }
 }
 
 
@@ -48,18 +49,18 @@ html, body, #root {
   animation: border-glow 3s ease-in-out infinite;
 }
 
-/* Neon button hover glow */
-.btn-neon {
+/* Primary button hover glow */
+.btn-primary {
   position: relative;
   overflow: hidden;
   transition: all 0.3s ease;
 }
 
-.btn-neon::before {
+.btn-primary::before {
   content: '';
   position: absolute;
   inset: -2px;
-  background: linear-gradient(90deg, transparent, rgba(57, 255, 20, 0.4), transparent);
+  background: linear-gradient(90deg, transparent, rgba(0, 0, 123, 0.3), transparent);
   background-size: 200% 100%;
   border-radius: inherit;
   z-index: -1;
@@ -68,34 +69,34 @@ html, body, #root {
   animation: shimmer 2s linear infinite;
 }
 
-.btn-neon:hover::before {
+.btn-primary:hover::before {
   opacity: 1;
 }
 
-.btn-neon:hover {
-  box-shadow: 0 0 20px rgba(57, 255, 20, 0.3), 0 0 40px rgba(57, 255, 20, 0.1);
+.btn-primary:hover {
+  box-shadow: 0 0 20px rgba(0, 0, 123, 0.2), 0 0 40px rgba(0, 0, 123, 0.08);
   transform: translateY(-1px);
 }
 
-.btn-neon:active {
+.btn-primary:active {
   transform: translateY(0px) scale(0.98);
 }
 
 /* Input focus glow */
-.input-neon:focus {
-  border-color: rgba(57, 255, 20, 0.5) !important;
-  box-shadow: 0 0 0 3px rgba(57, 255, 20, 0.08), 0 0 15px rgba(57, 255, 20, 0.05);
+.input-focus:focus {
+  border-color: rgba(0, 0, 123, 0.5) !important;
+  box-shadow: 0 0 0 3px rgba(0, 0, 123, 0.08), 0 0 15px rgba(0, 0, 123, 0.05);
 }
 
 /* Card glass effect */
 .card-glass {
-  background: linear-gradient(135deg, rgba(5, 5, 8, 0.97), rgba(5, 5, 8, 0.9));
+  background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(24px);
-  border: 1px solid rgba(57, 255, 20, 0.05);
+  border: 1px solid rgba(0, 0, 123, 0.08);
   box-shadow:
-    0 25px 60px -12px rgba(0, 0, 0, 0.9),
-    0 0 0 1px rgba(255, 255, 255, 0.01),
-    inset 0 1px 0 rgba(255, 255, 255, 0.02);
+    0 25px 60px -12px rgba(0, 0, 123, 0.08),
+    0 0 0 1px rgba(0, 0, 123, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 /* Social button hover */

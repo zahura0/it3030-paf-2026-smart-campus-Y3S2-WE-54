@@ -77,28 +77,28 @@ export default function Home() {
       <section className="relative py-20 sm:py-28 lg:py-36">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-neon/5 border border-neon/15 mb-6">
-              <span className="w-1.5 h-1.5 rounded-full bg-neon animate-pulse" />
-              <span className="text-xs text-neon/70 font-medium tracking-wide">Campus Resource Management</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/5 border border-primary/15 mb-6">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent-orange animate-pulse" />
+              <span className="text-xs text-primary/70 font-medium tracking-wide">Campus Resource Management</span>
             </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white tracking-tight leading-[1.1]">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-primary tracking-tight leading-[1.1]">
               Reserve Campus
               <br />
-              Resources <span className="text-neon">Instantly</span>
+              Resources <span className="text-accent-orange">Instantly</span>
             </h1>
-            <p className="mt-6 text-lg text-white/40 leading-relaxed max-w-xl">
+            <p className="mt-6 text-lg text-primary/45 leading-relaxed max-w-xl">
               Book lecture halls, projectors, cameras, and equipment in just a few clicks. Smart scheduling for a smarter campus.
             </p>
             <div className="mt-8 flex flex-wrap gap-4">
               <Link
                 to="/login"
-                className="btn-neon px-7 py-3.5 bg-neon text-dark-bg font-bold rounded-2xl text-sm tracking-wide relative z-10"
+                className="btn-primary px-7 py-3.5 bg-primary text-white font-bold rounded-2xl text-sm tracking-wide relative z-10"
               >
                 Login to Reserve Yours Now
               </Link>
               <Link
                 to="/resources"
-                className="px-7 py-3.5 text-sm font-semibold text-white/60 border border-white/10 rounded-2xl hover:border-neon/30 hover:text-white transition-all duration-200"
+                className="px-7 py-3.5 text-sm font-semibold text-primary/60 border border-primary/15 rounded-2xl hover:border-accent-orange/40 hover:text-primary transition-all duration-200"
               >
                 Browse Resources
               </Link>
@@ -111,10 +111,10 @@ export default function Home() {
       <section className="py-20 sm:py-28">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-14">
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-              Campus <span className="text-neon">Resources</span>
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-primary tracking-tight">
+              Campus <span className="text-accent-orange">Resources</span>
             </h2>
-            <p className="mt-3 text-white/35 max-w-lg mx-auto">
+            <p className="mt-3 text-primary/40 max-w-lg mx-auto">
               Everything you need, available on demand. Reserve equipment and spaces for your academic needs.
             </p>
           </div>
@@ -123,21 +123,21 @@ export default function Home() {
             {resources.map((r) => (
               <div
                 key={r.name}
-                className="card-glass rounded-2xl p-6 group hover:border-neon/15 transition-all duration-300 cursor-pointer"
+                className="card-glass rounded-2xl p-6 group hover:border-accent-orange/25 transition-all duration-300 cursor-pointer"
               >
                 <div className="flex items-start justify-between mb-4">
-                  <div className="p-3 rounded-xl bg-neon/5 text-neon border border-neon/10 group-hover:bg-neon/10 group-hover:border-neon/20 transition-all duration-300">
+                  <div className="p-3 rounded-xl bg-primary/5 text-primary border border-primary/10 group-hover:bg-accent-orange/10 group-hover:border-accent-orange/20 transition-all duration-300">
                     {r.icon}
                   </div>
-                  <span className="text-xs font-mono text-neon/50 bg-neon/5 px-2.5 py-1 rounded-lg">
+                  <span className="text-xs font-mono text-accent-orange/70 bg-accent-orange/5 px-2.5 py-1 rounded-lg">
                     {r.available} avail
                   </span>
                 </div>
-                <h3 className="text-lg font-bold text-white mb-1.5 group-hover:text-neon/90 transition-colors duration-200">
+                <h3 className="text-lg font-bold text-primary mb-1.5 group-hover:text-accent-orange transition-colors duration-200">
                   {r.name}
                 </h3>
-                <p className="text-sm text-white/30 leading-relaxed">{r.description}</p>
-                <div className="mt-5 flex items-center gap-1.5 text-xs font-semibold text-neon/50 group-hover:text-neon/80 transition-colors">
+                <p className="text-sm text-primary/40 leading-relaxed">{r.description}</p>
+                <div className="mt-5 flex items-center gap-1.5 text-xs font-semibold text-accent-orange/60 group-hover:text-accent-orange transition-colors">
                   Reserve now
                   <svg className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
@@ -150,13 +150,13 @@ export default function Home() {
       </section>
 
       {/* How it works */}
-      <section className="py-20 sm:py-28 border-t border-white/5">
+      <section className="py-20 sm:py-28 border-t border-primary/5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-14">
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-              How It <span className="text-neon">Works</span>
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-primary tracking-tight">
+              How It <span className="text-accent-orange">Works</span>
             </h2>
-            <p className="mt-3 text-white/35 max-w-lg mx-auto">
+            <p className="mt-3 text-primary/40 max-w-lg mx-auto">
               Three simple steps to get the resources you need.
             </p>
           </div>
@@ -164,9 +164,9 @@ export default function Home() {
           <div className="grid md:grid-cols-3 gap-8">
             {steps.map(({ step, title, desc }) => (
               <div key={step} className="relative">
-                <span className="text-6xl font-black text-neon/8">{step}</span>
-                <h3 className="text-xl font-bold text-white mt-2 mb-2">{title}</h3>
-                <p className="text-sm text-white/30 leading-relaxed">{desc}</p>
+                <span className="text-6xl font-black text-accent-orange/10">{step}</span>
+                <h3 className="text-xl font-bold text-primary mt-2 mb-2">{title}</h3>
+                <p className="text-sm text-primary/40 leading-relaxed">{desc}</p>
               </div>
             ))}
           </div>
@@ -177,16 +177,16 @@ export default function Home() {
       <section className="py-20 sm:py-28">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="card-glass rounded-3xl p-10 sm:p-14 text-center">
-            <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-              Ready to get <span className="text-neon">started</span>?
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-primary tracking-tight">
+              Ready to get <span className="text-accent-orange">started</span>?
             </h2>
-            <p className="mt-4 text-white/35 max-w-md mx-auto">
+            <p className="mt-4 text-primary/40 max-w-md mx-auto">
               Join thousands of students already using CampusOPS to manage their campus resources.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-4">
               <Link
                 to="/login"
-                className="btn-neon px-8 py-3.5 bg-neon text-dark-bg font-bold rounded-2xl text-sm tracking-wide relative z-10"
+                className="btn-primary px-8 py-3.5 bg-primary text-white font-bold rounded-2xl text-sm tracking-wide relative z-10"
               >
                 Get Access via Student ID
               </Link>
