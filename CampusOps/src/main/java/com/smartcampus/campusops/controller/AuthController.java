@@ -1,0 +1,54 @@
+package com.smartcampus.campusops.controller;
+
+import com.smartcampus.campusops.model.User;
+import com.smartcampus.campusops.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+@RestController
+@RequestMapping("/api/auth")
+@CrossOrigin(origins = "*")
+public class AuthController {
+    private static final Logger logger = LoggerFactory.getLogger(AuthController.class);
+    @Autowired
+    private UserService userService;
+
+    @PostMapping("/signup")
+    public ResponseEntity<?> signup(
+            @RequestPart("user") com.smartcampus.campusops.model.User user,
+            @RequestPart("idCardImage") MultipartFile idCardImage
+    ) {
+        logger.info("Received signup request: {}", user);
+        try {
+            com.smartcampus.campusops.model.User saved = userService.registerUser(user, idCardImage);
+            logger.info("User saved: {}", saved);
+            return ResponseEntity.ok(saved);
+        } catch (Exception e) {
+            logger.error("Signup error", e);
+            return ResponseEntity.badRequest().body("Signup failed: " + e.getMessage());
+        }
+    }
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest) {
+        var user = userService.login(loginRequest.getEmail(), loginRequest.getPassword());
+        if (user != null) {
+            return ResponseEntity.ok(user);
+        } else {
+            return ResponseEntity.status(401).body("Invalid credentials");
+        }
+    }
+
+    public static class LoginRequest {
+        private String email;
+        private String password;
+
+        public String getEmail() { return email; }
+        public void setEmail(String email) { this.email = email; }
+        public String getPassword() { return password; }
+        public void setPassword(String password) { this.password = password; }
+    }
+}

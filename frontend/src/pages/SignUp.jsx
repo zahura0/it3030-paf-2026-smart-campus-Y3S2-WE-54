@@ -89,7 +89,7 @@ export default function SignUp() {
     }
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     if (step === 1) {
       if (form.password !== form.confirmPassword) return
@@ -97,15 +97,35 @@ export default function SignUp() {
       setTimeout(() => {
         setLoading(false)
         setStep(2)
-      }, 1500)
+      }, 1000)
     } else if (step === 2) {
       if (!idImage) return
       setLoading(true)
-      setTimeout(() => {
+      try {
+        // Prepare FormData
+        const userPayload = { ...form }
+        delete userPayload.confirmPassword
+        // Add prefix to studentId
+        userPayload.studentId = (facultyPrefix[form.faculty] || '') + form.studentId
+        const formData = new FormData()
+        formData.append('user', new Blob([JSON.stringify(userPayload)], { type: 'application/json' }))
+        formData.append('idCardImage', idImage)
+
+        const res = await fetch('http://localhost:8080/api/auth/signup', {
+          method: 'POST',
+          body: formData
+        })
+        if (res.ok) {
+          setStep(3)
+        } else {
+          const err = await res.text()
+          alert('Signup failed: ' + err)
+        }
+      } catch (err) {
+        alert('Signup error: ' + err)
+      } finally {
         setLoading(false)
-        setStep(3)
-        console.log('Sign Up:', { ...form, idImage })
-      }, 2000)
+      }
     }
   }
 
