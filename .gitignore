@@ -1,3 +1,6 @@
+# Environment and local config (security)
+.env
+application-local.yaml
 # Compiled class file
 *.class
 
