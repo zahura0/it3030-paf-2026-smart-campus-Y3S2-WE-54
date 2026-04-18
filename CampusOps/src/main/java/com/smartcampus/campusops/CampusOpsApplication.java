@@ -5,8 +5,6 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import com.smartcampus.campusops.config.CloudinaryProperties;
 import io.github.cdimascio.dotenv.Dotenv;
-import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import com.smartcampus.campusops.config.CloudinaryProperties;
 
 @SpringBootApplication
 @EnableConfigurationProperties(CloudinaryProperties.class)

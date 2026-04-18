@@ -1,6 +1,5 @@
 package com.smartcampus.campusops.controller;
 
-import com.smartcampus.campusops.model.User;
 import com.smartcampus.campusops.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
