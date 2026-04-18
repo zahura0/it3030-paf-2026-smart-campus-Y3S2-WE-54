@@ -279,7 +279,8 @@ export default function Resources() {
 
                       {item.status === 'Available' ? (
                         <Link
-                          to="/login"
+                          to="/reserve"
+                          state={{ resource: item.name }}
                           className="w-full block text-center py-2.5 rounded-xl text-xs font-semibold bg-primary text-white hover:bg-primary/90 transition-colors"
                         >
                           Reserve Now
