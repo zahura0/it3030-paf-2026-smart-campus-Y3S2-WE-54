@@ -1,6 +1,6 @@
 ﻿import { useState } from 'react'
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import toast from 'react-hot-toast';
+import sha256 from 'js-sha256';
 import { Link } from 'react-router-dom'
 
 function InputField({ label, icon, name, type = 'text', placeholder, value, onChange, children }) {
@@ -95,7 +95,7 @@ export default function SignUp() {
     e.preventDefault()
     if (step === 1) {
       if (form.password !== form.confirmPassword) {
-        toast.error('Passwords do not match');
+        toast.error('Passwords do not match', { style: { background: '#fff', color: '#ef4444', fontWeight: 600 } });
         return;
       }
       setLoading(true);
@@ -105,7 +105,7 @@ export default function SignUp() {
       }, 1000);
     } else if (step === 2) {
       if (!idImage) {
-        toast.error('Please upload your Student ID image.');
+        toast.error('Please upload your Student ID image.', { style: { background: '#fff', color: '#ef4444', fontWeight: 600 } });
         return;
       }
       setLoading(true);
@@ -115,6 +115,8 @@ export default function SignUp() {
         delete userPayload.confirmPassword;
         // Add prefix to studentId
         userPayload.studentId = (facultyPrefix[form.faculty] || '') + form.studentId;
+        // Hash the password before sending
+        userPayload.password = sha256(userPayload.password);
         const formData = new FormData();
         formData.append('user', new Blob([JSON.stringify(userPayload)], { type: 'application/json' }));
         formData.append('idCardImage', idImage);
@@ -124,14 +126,14 @@ export default function SignUp() {
           body: formData
         });
         if (res.ok) {
-          toast.success('Signup successful! Your account is pending approval.');
+          toast.success('Signup successful! Your account is pending approval.', { style: { background: '#fff', color: '#22c55e', fontWeight: 600 } });
           setStep(3);
         } else {
           const err = await res.text();
-          toast.error('Signup failed: ' + err);
+          toast.error('Signup failed: ' + err, { style: { background: '#fff', color: '#ef4444', fontWeight: 600 } });
         }
       } catch (err) {
-        toast.error('Signup error: ' + err);
+        toast.error('Signup error: ' + err, { style: { background: '#fff', color: '#ef4444', fontWeight: 600 } });
       } finally {
         setLoading(false);
       }
@@ -159,7 +161,6 @@ export default function SignUp() {
 
   return (
     <>
-      <ToastContainer position="top-center" autoClose={4000} hideProgressBar={false} newestOnTop closeOnClick pauseOnFocusLoss draggable pauseOnHover theme="colored" />
       <div className="min-h-screen bg-light-bg flex items-center justify-center px-4 relative overflow-hidden font-sans">
       {/* Background grid */}
       <div className="fixed inset-0 animate-grid-fade pointer-events-none" style={{
@@ -383,8 +384,13 @@ export default function SignUp() {
                     }`}
                   >
                     {idPreview ? (
-                      <div className="relative w-full max-w-md">
-                        <img src={idPreview} alt="Student ID preview" className="w-full rounded-xl shadow-lg" />
+                      <div className="relative w-full flex justify-center">
+                        <img
+                          src={idPreview}
+                          alt="Student ID preview"
+                          className="rounded-xl shadow-lg object-cover"
+                          style={{ width: '320px', height: '400px', maxWidth: '100%' }}
+                        />
                         <button
                           type="button"
                           onClick={(e) => { e.preventDefault(); setIdImage(null); setIdPreview(null) }}
