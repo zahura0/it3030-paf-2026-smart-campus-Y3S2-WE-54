@@ -385,12 +385,13 @@ export default function SignUp() {
                   >
                     {idPreview ? (
                       <div className="relative w-full flex justify-center">
-                        <img
-                          src={idPreview}
-                          alt="Student ID preview"
-                          className="rounded-xl shadow-lg object-cover"
-                          style={{ width: '320px', height: '400px', maxWidth: '100%' }}
-                        />
+                        <div style={{ width: '320px', height: '400px', maxWidth: '100%', position: 'relative', borderRadius: '0.75rem', overflow: 'hidden', boxShadow: '0 4px 24px 0 rgba(0,0,0,0.08)' }}>
+                          <img
+                            src={idPreview}
+                            alt="Student ID preview"
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                          />
+                        </div>
                         <button
                           type="button"
                           onClick={(e) => { e.preventDefault(); setIdImage(null); setIdPreview(null) }}
