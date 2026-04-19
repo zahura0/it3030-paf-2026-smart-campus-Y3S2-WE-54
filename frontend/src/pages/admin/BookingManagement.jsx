@@ -12,8 +12,6 @@ const sampleBookings = [
   { id: 'BK-0009', studentName: 'Nimali Fernando', studentId: 'BM20200089', faculty: 'Faculty of Business', resourceId: 'RES-004', resourceName: 'Conference Room B', date: '2026-04-07', timeSlot: '09:00 – 11:00', purpose: 'Team Project Meeting', participants: 12, status: 'Cancelled', requestedAt: '2026-04-02 15:00' },
 ]
 
-const timeSlots = ['08:00 – 10:00', '10:00 – 12:00', '13:00 – 15:00', '14:00 – 16:00', '15:00 – 17:00']
-
 const statusColor = {
   Pending: 'bg-amber-50 text-amber-700 border-amber-200',
   Approved: 'bg-green-50 text-green-700 border-green-200',

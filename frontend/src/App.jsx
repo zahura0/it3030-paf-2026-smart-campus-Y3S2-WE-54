@@ -12,6 +12,7 @@ import ManageResources from './pages/admin/ManageResources'
 import StudentApplications from './pages/admin/StudentApplications'
 import IncidentTickets from './pages/admin/IncidentTickets'
 import BookingManagement from './pages/admin/BookingManagement'
+import ResourceReservations from './pages/admin/ResourceReservations'
 import Notifications from './pages/admin/Notifications'
 import RoleManagement from './pages/admin/RoleManagement'
 import AppSettings from './pages/admin/AppSettings'
@@ -38,6 +39,7 @@ function App() {
         <Route index element={<Dashboard />} />
         <Route path="resources" element={<ManageResources />} />
         <Route path="bookings" element={<BookingManagement />} />
+        <Route path="reservations" element={<ResourceReservations />} />
         <Route path="applications" element={<StudentApplications />} />
         <Route path="incidents" element={<IncidentTickets />} />
         <Route path="notifications" element={<Notifications />} />
