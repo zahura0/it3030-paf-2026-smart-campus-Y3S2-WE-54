@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, Link } from 'react-router-dom'
+import { apiUrl } from '../utils/api'
+import { getStoredUser } from '../utils/authSession'
 
 const timeSlots = [
   '08:00 - 10:00',
@@ -13,6 +15,7 @@ const timeSlots = [
 export default function ReservationForm() {
   const location = useLocation()
   const resource = location.state?.resource || ''
+  const category = location.state?.category || ''
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -23,6 +26,19 @@ export default function ReservationForm() {
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    const user = getStoredUser()
+    if (!user) {
+      return
+    }
+
+    setFormData((prev) => ({
+      ...prev,
+      fullName: user.fullName || prev.fullName,
+      email: user.email || prev.email,
+    }))
+  }, [])
 
   const handleChange = (e) => {
     setFormData({
@@ -37,7 +53,7 @@ export default function ReservationForm() {
     setMessage('')
 
     try {
-      const response = await fetch('http://localhost:8080/api/reservations', {
+      const response = await fetch(apiUrl('/api/reservations'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -53,18 +69,17 @@ export default function ReservationForm() {
 
       if (response.ok) {
         setMessage('Reservation created successfully!')
-        setFormData({
-          fullName: '',
-          email: '',
+        setFormData((prev) => ({
+          ...prev,
           resource: resource,
           date: '',
           timeSlot: ''
-        })
+        }))
       } else {
         const error = await response.text()
         setMessage(error || 'Failed to create reservation.')
       }
-    } catch (error) {
+    } catch {
       setMessage('Network error. Please try again.')
     } finally {
       setIsSubmitting(false)
@@ -84,6 +99,11 @@ export default function ReservationForm() {
             Reserve <span className="text-accent-orange">Resource</span>
           </h1>
           <p className="mt-2 text-primary/40 max-w-lg">Fill in the details to reserve your selected resource.</p>
+          {category && (
+            <p className="mt-3 inline-flex px-3 py-1 rounded-full text-xs font-semibold bg-primary/5 text-primary/70 border border-primary/10">
+              Category: {category}
+            </p>
+          )}
         </div>
 
         {/* Form */}

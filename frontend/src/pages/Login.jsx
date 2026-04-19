@@ -1,14 +1,49 @@
 ﻿import { useState } from 'react'
+import sha256 from 'js-sha256'
 import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { apiUrl } from '../utils/api'
+import { saveUserSession } from '../utils/authSession'
 
 export default function Login() {
+  const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
+  const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    console.log('Login:', { email, password })
+    setError('')
+    setIsSubmitting(true)
+
+    try {
+      const response = await fetch(apiUrl('/api/auth/login'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password: sha256(password) }),
+      })
+
+      if (!response.ok) {
+        const message = await response.text()
+        setError(message || 'Invalid credentials')
+        return
+      }
+
+      const user = await response.json()
+      saveUserSession({
+        fullName: user.fullName,
+        email: user.studentEmail,
+      })
+      navigate('/resources')
+    } catch {
+      setError('Unable to connect to the server. Please try again.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -97,9 +132,19 @@ export default function Login() {
               <button type="button" className="text-sm text-accent-orange/70 hover:text-accent-orange transition-colors duration-200">Forgot password?</button>
             </div>
 
+            {error && (
+              <div className="p-3 rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm font-medium">
+                {error}
+              </div>
+            )}
+
             {/* Submit */}
-            <button type="submit" className="btn-primary w-full py-3.5 px-4 bg-primary text-white font-bold rounded-2xl text-sm tracking-wide relative z-10 mt-2">
-              Sign In
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="btn-primary w-full py-3.5 px-4 bg-primary text-white font-bold rounded-2xl text-sm tracking-wide relative z-10 mt-2 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isSubmitting ? 'Signing In...' : 'Sign In'}
             </button>
           </form>
 
