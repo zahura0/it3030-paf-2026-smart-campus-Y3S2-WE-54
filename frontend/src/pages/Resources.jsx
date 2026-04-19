@@ -5,87 +5,59 @@ import booksImg from '../assets/categories/books.png'
 import cameraImg from '../assets/categories/camera.webp'
 import chairImg from '../assets/categories/chair.webp'
 import computerImg from '../assets/categories/computer.png'
-import labImg from '../assets/categories/lab.webp'
-import sportsImg from '../assets/categories/sports.webp'
 
 const categories = [
   {
-    name: 'Lecture Halls & Rooms',
+    name: 'Lecture Halls',
     image: booksImg,
     accent: 'from-blue-500 to-indigo-600',
     badge: 'bg-blue-100 text-blue-700',
     items: [
       { id: 'LH-001', name: 'Lecture Theater 301', building: 'Block A', floor: '3rd Floor', capacity: 200, status: 'Available' },
       { id: 'LH-002', name: 'Lecture Theater 102', building: 'Block A', floor: '1st Floor', capacity: 150, status: 'Available' },
-      { id: 'LH-003', name: 'Seminar Room 205', building: 'Block B', floor: '2nd Floor', capacity: 40, status: 'Booked' },
-      { id: 'LH-004', name: 'Conference Hall', building: 'Block A', floor: 'Ground Floor', capacity: 300, status: 'Available' },
-      { id: 'LH-005', name: 'Tutorial Room 104', building: 'Block C', floor: '1st Floor', capacity: 30, status: 'Maintenance' },
-      { id: 'LH-006', name: 'Discussion Room 301', building: 'Block B', floor: '3rd Floor', capacity: 20, status: 'Available' },
+      { id: 'LH-003', name: 'Main Auditorium', building: 'Block C', floor: 'Ground Floor', capacity: 350, status: 'Available' },
+      { id: 'LH-004', name: 'Tutorial Hall 12', building: 'Block B', floor: '2nd Floor', capacity: 60, status: 'Available' },
     ],
   },
   {
-    name: 'Computer Labs',
+    name: 'Labs',
     image: computerImg,
     accent: 'from-purple-500 to-violet-600',
     badge: 'bg-purple-100 text-purple-700',
     items: [
-      { id: 'CL-001', name: 'Computer Lab 1', building: 'Block B', floor: '1st Floor', capacity: 40, status: 'Available' },
-      { id: 'CL-002', name: 'Computer Lab 2', building: 'Block B', floor: '2nd Floor', capacity: 40, status: 'Booked' },
-      { id: 'CL-003', name: 'Software Engineering Lab', building: 'Block A', floor: '2nd Floor', capacity: 35, status: 'Available' },
-      { id: 'CL-004', name: 'Networking Lab', building: 'Block B', floor: '3rd Floor', capacity: 30, status: 'Available' },
-      { id: 'CL-005', name: 'Cyber Security Lab', building: 'Block A', floor: '3rd Floor', capacity: 25, status: 'Booked' },
+      { id: 'LB-001', name: 'Computer Lab 1', building: 'Block B', floor: '1st Floor', capacity: 40, status: 'Available' },
+      { id: 'LB-002', name: 'Computer Lab 2', building: 'Block B', floor: '2nd Floor', capacity: 40, status: 'Available' },
+      { id: 'LB-003', name: 'Networking Lab', building: 'Block B', floor: '3rd Floor', capacity: 30, status: 'Available' },
+      { id: 'LB-004', name: 'Electronics Lab', building: 'Engineering Wing', floor: '1st Floor', capacity: 28, status: 'Available' },
+      { id: 'LB-005', name: 'Cyber Security Lab', building: 'Block A', floor: '3rd Floor', capacity: 25, status: 'Maintenance' },
     ],
   },
   {
-    name: 'AV & Multimedia Equipment',
-    image: cameraImg,
-    accent: 'from-orange-500 to-red-500',
-    badge: 'bg-orange-100 text-orange-700',
-    items: [
-      { id: 'AV-001', name: 'Epson Projector (4K)', building: 'Equipment Store', floor: '-', capacity: null, status: 'Available' },
-      { id: 'AV-002', name: 'Epson Projector (HD)', building: 'Equipment Store', floor: '-', capacity: null, status: 'Available' },
-      { id: 'AV-003', name: 'Portable Speaker System', building: 'Equipment Store', floor: '-', capacity: null, status: 'Booked' },
-      { id: 'AV-004', name: 'Wireless Microphone Set', building: 'Equipment Store', floor: '-', capacity: null, status: 'Available' },
-      { id: 'AV-005', name: 'DSLR Camera — Canon EOS', building: 'Media Room', floor: '-', capacity: null, status: 'Available' },
-      { id: 'AV-006', name: 'Video Camera — Sony', building: 'Media Room', floor: '-', capacity: null, status: 'Booked' },
-      { id: 'AV-007', name: 'Tripod Stand', building: 'Media Room', floor: '-', capacity: null, status: 'Available' },
-    ],
-  },
-  {
-    name: 'Lab Equipment',
-    image: labImg,
-    accent: 'from-cyan-500 to-teal-600',
-    badge: 'bg-cyan-100 text-cyan-700',
-    items: [
-      { id: 'LE-001', name: 'Oscilloscope — Tektronix', building: 'Engineering Lab', floor: '1st Floor', capacity: null, status: 'Available' },
-      { id: 'LE-002', name: 'Digital Multimeter Kit', building: 'Engineering Lab', floor: '1st Floor', capacity: null, status: 'Available' },
-      { id: 'LE-003', name: 'Arduino Starter Kit', building: 'IoT Lab', floor: '2nd Floor', capacity: null, status: 'Available' },
-      { id: 'LE-004', name: 'Raspberry Pi 5 Kit', building: 'IoT Lab', floor: '2nd Floor', capacity: null, status: 'Booked' },
-      { id: 'LE-005', name: '3D Printer — Creality', building: 'Maker Space', floor: 'Ground Floor', capacity: null, status: 'Maintenance' },
-    ],
-  },
-  {
-    name: 'Furniture & Supplies',
+    name: 'Meeting Rooms',
     image: chairImg,
     accent: 'from-amber-500 to-yellow-600',
     badge: 'bg-amber-100 text-amber-700',
     items: [
-      { id: 'FS-001', name: 'Portable Whiteboard', building: 'Equipment Store', floor: '-', capacity: null, status: 'Available' },
-      { id: 'FS-002', name: 'Foldable Tables (set of 5)', building: 'Equipment Store', floor: '-', capacity: null, status: 'Available' },
-      { id: 'FS-003', name: 'Stackable Chairs (set of 20)', building: 'Equipment Store', floor: '-', capacity: null, status: 'Available' },
-      { id: 'FS-004', name: 'Display Stand / Easel', building: 'Equipment Store', floor: '-', capacity: null, status: 'Booked' },
+      { id: 'MR-001', name: 'Conference Room A', building: 'Block A', floor: '2nd Floor', capacity: 20, status: 'Available' },
+      { id: 'MR-002', name: 'Conference Room B', building: 'Block A', floor: '2nd Floor', capacity: 16, status: 'Available' },
+      { id: 'MR-003', name: 'Seminar Room 205', building: 'Block B', floor: '2nd Floor', capacity: 40, status: 'Available' },
+      { id: 'MR-004', name: 'Discussion Room 301', building: 'Block B', floor: '3rd Floor', capacity: 20, status: 'Available' },
     ],
   },
   {
-    name: 'Sports & Recreation',
-    image: sportsImg,
-    accent: 'from-purple-500 to-violet-600',
-    badge: 'bg-purple-100 text-purple-700',
+    name: 'Equipment',
+    image: cameraImg,
+    accent: 'from-orange-500 to-red-500',
+    badge: 'bg-orange-100 text-orange-700',
     items: [
-      { id: 'SR-001', name: 'Indoor Badminton Court', building: 'Sports Complex', floor: 'Ground Floor', capacity: 4, status: 'Available' },
-      { id: 'SR-002', name: 'Table Tennis Room', building: 'Sports Complex', floor: 'Ground Floor', capacity: 8, status: 'Available' },
-      { id: 'SR-003', name: 'Basketball Court', building: 'Outdoor', floor: '-', capacity: 20, status: 'Booked' },
-      { id: 'SR-004', name: 'Football Ground', building: 'Outdoor', floor: '-', capacity: 30, status: 'Available' },
+      { id: 'EQ-001', name: 'Epson Projector (4K)', building: 'Equipment Store', floor: '-', capacity: null, status: 'Available' },
+      { id: 'EQ-002', name: 'Portable Speaker System', building: 'Equipment Store', floor: '-', capacity: null, status: 'Available' },
+      { id: 'EQ-003', name: 'Wireless Microphone Set', building: 'Equipment Store', floor: '-', capacity: null, status: 'Available' },
+      { id: 'EQ-004', name: 'DSLR Camera - Canon EOS', building: 'Media Room', floor: '-', capacity: null, status: 'Available' },
+      { id: 'EQ-005', name: 'Tripod Stand', building: 'Media Room', floor: '-', capacity: null, status: 'Available' },
+      { id: 'EQ-006', name: 'Arduino Starter Kit', building: 'IoT Lab', floor: '2nd Floor', capacity: null, status: 'Available' },
+      { id: 'EQ-007', name: 'Raspberry Pi 5 Kit', building: 'IoT Lab', floor: '2nd Floor', capacity: null, status: 'Booked' },
+      { id: 'EQ-008', name: 'Portable Whiteboard', building: 'Equipment Store', floor: '-', capacity: null, status: 'Available' },
     ],
   },
 ]
@@ -280,7 +252,7 @@ export default function Resources() {
                       {item.status === 'Available' ? (
                         <Link
                           to="/reserve"
-                          state={{ resource: item.name }}
+                          state={{ resource: item.name, category: activeCat.name }}
                           className="w-full block text-center py-2.5 rounded-xl text-xs font-semibold bg-primary text-white hover:bg-primary/90 transition-colors"
                         >
                           Reserve Now
