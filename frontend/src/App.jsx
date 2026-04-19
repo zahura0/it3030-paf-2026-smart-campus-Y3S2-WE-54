@@ -14,6 +14,7 @@ import BookingManagement from './pages/admin/BookingManagement'
 import Notifications from './pages/admin/Notifications'
 import RoleManagement from './pages/admin/RoleManagement'
 import AppSettings from './pages/admin/AppSettings'
+import UserProfile from './pages/UserProfile'
 import TechnicianLayout from './layouts/TechnicianLayout'
 import TechnicianDashboard from './pages/technician/TechnicianDashboard'
 import MyAssignedTickets from './pages/technician/MyAssignedTickets'
@@ -29,6 +30,7 @@ function App() {
         <Route path="/home" element={<Home />} />
         <Route path="/resources" element={<Resources />} />
         <Route path="/reservations" element={<MyReservations />} />
+        <Route path="/profile" element={<UserProfile />} />
       </Route>
 
       {/* Admin layout with sidebar */}

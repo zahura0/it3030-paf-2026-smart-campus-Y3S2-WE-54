@@ -1,14 +1,42 @@
-﻿import { useState } from 'react'
-import { Link } from 'react-router-dom'
+﻿
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import toast from 'react-hot-toast';
+import sha256 from 'js-sha256';
+import { useAuth } from '../context/AuthContext.jsx';
+
 
 export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const navigate = useNavigate();
+  const { login } = useAuth();
 
-  const handleSubmit = (e) => {
-    e.preventDefault()
-    console.log('Login:', { email, password })
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const res = await fetch('http://localhost:8080/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: sha256(password) })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        login(data.user, data.token);
+        toast.success('Signed in successfully!', { style: { background: '#fff', color: '#22c55e', fontWeight: 600 } });
+        navigate('/home');
+      } else {
+        const err = await res.text();
+        toast.error('Sign in failed: ' + err, { style: { background: '#fff', color: '#ef4444', fontWeight: 600 } });
+      }
+    } catch (err) {
+      toast.error('Sign in error: ' + err, { style: { background: '#fff', color: '#ef4444', fontWeight: 600 } });
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (

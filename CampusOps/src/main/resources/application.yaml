@@ -2,6 +2,9 @@ cloudinary:
   cloud-name: ${CLOUDINARY_CLOUD_NAME}
   api-key: ${CLOUDINARY_API_KEY}
   api-secret: ${CLOUDINARY_API_SECRET}
+jwt:
+  secret: ${JWT_SECRET:campusops-super-secret-jwt-key-2026-smart-campus-management}
+  expiration-ms: 86400000
 spring:
   application:
     name: CampusOps
