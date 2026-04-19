@@ -1,12 +1,13 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import sha256 from 'js-sha256'
-import { Link } from 'react-router-dom'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext.jsx'
 import { apiUrl } from '../utils/api'
 import { saveUserSession } from '../utils/authSession'
 
 export default function Login() {
   const navigate = useNavigate()
+  const { login } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
@@ -33,12 +34,21 @@ export default function Login() {
         return
       }
 
-      const user = await response.json()
+      const data = await response.json()
+      const user = data?.user || data
+      const token = data?.token || null
+
+      if (!user) {
+        setError('Invalid response from server.')
+        return
+      }
+
+      login(user, token)
       saveUserSession({
-        fullName: user.fullName,
-        email: user.studentEmail,
+        fullName: user.fullName || user.name || '',
+        email: user.studentEmail || user.email || email,
       })
-      navigate('/resources')
+      navigate('/home')
     } catch {
       setError('Unable to connect to the server. Please try again.')
     } finally {

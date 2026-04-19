@@ -1,5 +1,6 @@
 package com.smartcampus.campusops.controller;
 
+import com.smartcampus.campusops.security.JwtUtil;
 import com.smartcampus.campusops.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -7,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -15,6 +17,9 @@ public class AuthController {
     private static final Logger logger = LoggerFactory.getLogger(AuthController.class);
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private JwtUtil jwtUtil;
 
     @PostMapping("/signup")
     public ResponseEntity<?> signup(
@@ -35,7 +40,20 @@ public class AuthController {
     public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest) {
         var user = userService.login(loginRequest.getEmail(), loginRequest.getPassword());
         if (user != null) {
-            return ResponseEntity.ok(user);
+            String token = jwtUtil.generateToken(user.getStudentEmail());
+            return ResponseEntity.ok(Map.of(
+                "token", token,
+                "user", Map.of(
+                    "id", user.getId(),
+                    "fullName", user.getFullName(),
+                    "studentEmail", user.getStudentEmail(),
+                    "studentId", user.getStudentId() != null ? user.getStudentId() : "",
+                    "faculty", user.getFaculty() != null ? user.getFaculty() : "",
+                    "programme", user.getProgramme() != null ? user.getProgramme() : "",
+                    "contactNumber", user.getContactNumber() != null ? user.getContactNumber() : "",
+                    "idCardUrl", user.getIdCardUrl() != null ? user.getIdCardUrl() : ""
+                )
+            ));
         } else {
             return ResponseEntity.status(401).body("Invalid credentials");
         }

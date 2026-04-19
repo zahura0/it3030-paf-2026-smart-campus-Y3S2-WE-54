@@ -5,12 +5,14 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @Entity
 @JsonIgnoreProperties(ignoreUnknown = true)
+@Table(name = "user", uniqueConstraints = @UniqueConstraint(columnNames = "studentEmail"))
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     private String fullName;
+    @Column(unique = true)
     private String studentEmail;
     private String studentId;
     private String contactNumber;
