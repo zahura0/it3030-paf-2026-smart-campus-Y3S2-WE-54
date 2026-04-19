@@ -19,6 +19,8 @@ import TechnicianLayout from './layouts/TechnicianLayout'
 import TechnicianDashboard from './pages/technician/TechnicianDashboard'
 import MyAssignedTickets from './pages/technician/MyAssignedTickets'
 import TechnicianSchedule from './pages/technician/TechnicianSchedule'
+import IncidentManagement from './pages/technician/IncidentManagement'
+
 
 function App() {
   return (
@@ -50,6 +52,7 @@ function App() {
         <Route index element={<TechnicianDashboard />} />
         <Route path="tickets" element={<MyAssignedTickets />} />
         <Route path="schedule" element={<TechnicianSchedule />} />
+        <Route path="/technician/incidents" element={<IncidentManagement />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/home" replace />} />
