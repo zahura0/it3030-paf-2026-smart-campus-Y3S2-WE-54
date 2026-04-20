@@ -21,6 +21,7 @@ import TechnicianLayout from './layouts/TechnicianLayout'
 import TechnicianDashboard from './pages/technician/TechnicianDashboard'
 import MyAssignedTickets from './pages/technician/MyAssignedTickets'
 import TechnicianSchedule from './pages/technician/TechnicianSchedule'
+import IncidentManagement from './pages/technician/IncidentManagement'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import { useAuth } from './context/AuthContext.jsx'
 import { getDefaultRouteForRole } from './utils/auth.js'
@@ -73,6 +74,7 @@ function App() {
         <Route index element={<TechnicianDashboard />} />
         <Route path="tickets" element={<MyAssignedTickets />} />
         <Route path="schedule" element={<TechnicianSchedule />} />
+        <Route path="/technician/incidents" element={<IncidentManagement />} />
       </Route>
 
       <Route path="/" element={<Navigate to={getDefaultRouteForRole(user?.role)} replace />} />
