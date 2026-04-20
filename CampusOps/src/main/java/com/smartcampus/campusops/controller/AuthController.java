@@ -38,25 +38,38 @@ public class AuthController {
     }
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest) {
-        var user = userService.login(loginRequest.getEmail(), loginRequest.getPassword());
-        if (user != null) {
+        var loginResult = userService.authenticate(loginRequest.getEmail(), loginRequest.getPassword());
+        var user = loginResult.user();
+
+        if (loginResult.status() == UserService.LoginStatus.SUCCESS && user != null) {
             String token = jwtUtil.generateToken(user.getStudentEmail());
             return ResponseEntity.ok(Map.of(
                 "token", token,
-                "user", Map.of(
-                    "id", user.getId(),
-                    "fullName", user.getFullName(),
-                    "studentEmail", user.getStudentEmail(),
-                    "studentId", user.getStudentId() != null ? user.getStudentId() : "",
-                    "faculty", user.getFaculty() != null ? user.getFaculty() : "",
-                    "programme", user.getProgramme() != null ? user.getProgramme() : "",
-                    "contactNumber", user.getContactNumber() != null ? user.getContactNumber() : "",
-                    "idCardUrl", user.getIdCardUrl() != null ? user.getIdCardUrl() : ""
+                "user", Map.ofEntries(
+                    Map.entry("id", user.getId()),
+                    Map.entry("fullName", user.getFullName()),
+                    Map.entry("studentEmail", user.getStudentEmail()),
+                    Map.entry("studentId", user.getStudentId() != null ? user.getStudentId() : ""),
+                    Map.entry("faculty", user.getFaculty() != null ? user.getFaculty() : ""),
+                    Map.entry("programme", user.getProgramme() != null ? user.getProgramme() : ""),
+                    Map.entry("contactNumber", user.getContactNumber() != null ? user.getContactNumber() : ""),
+                    Map.entry("idCardUrl", user.getIdCardUrl() != null ? user.getIdCardUrl() : ""),
+                    Map.entry("role", user.getRole() != null ? user.getRole() : "STUDENT"),
+                    Map.entry("applicationStatus", user.getApplicationStatus() != null ? user.getApplicationStatus() : "PENDING"),
+                    Map.entry("accountStatus", user.getAccountStatus() != null ? user.getAccountStatus() : "PENDING")
                 )
             ));
-        } else {
-            return ResponseEntity.status(401).body("Invalid credentials");
         }
+
+        if (loginResult.status() == UserService.LoginStatus.PENDING_APPROVAL) {
+            return ResponseEntity.status(403).body("Your account is pending admin approval.");
+        }
+
+        if (loginResult.status() == UserService.LoginStatus.ACCOUNT_INACTIVE) {
+            return ResponseEntity.status(403).body("Your account is not active. Please contact admin.");
+        }
+
+        return ResponseEntity.status(401).body("Invalid credentials");
     }
 
     public static class LoginRequest {

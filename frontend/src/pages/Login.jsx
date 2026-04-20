@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import sha256 from 'js-sha256'
 import { Link, useNavigate } from 'react-router-dom'
+import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext.jsx'
-import { apiUrl } from '../utils/api'
+import { getDefaultRouteForRole } from '../utils/auth.js'
+import { apiFetch } from '../utils/api.js'
 import { saveUserSession } from '../utils/authSession'
 
 export default function Login() {
@@ -20,17 +22,15 @@ export default function Login() {
     setIsSubmitting(true)
 
     try {
-      const response = await fetch(apiUrl('/api/auth/login'), {
+      const response = await apiFetch('/api/auth/login', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
         body: JSON.stringify({ email, password: sha256(password) }),
       })
 
       if (!response.ok) {
         const message = await response.text()
         setError(message || 'Invalid credentials')
+        toast.error('Sign in failed: ' + (message || 'Invalid credentials'), { style: { background: '#fff', color: '#ef4444', fontWeight: 600 } })
         return
       }
 
@@ -48,9 +48,11 @@ export default function Login() {
         fullName: user.fullName || user.name || '',
         email: user.studentEmail || user.email || email,
       })
-      navigate('/home')
+      toast.success('Signed in successfully!', { style: { background: '#fff', color: '#22c55e', fontWeight: 600 } })
+      navigate(getDefaultRouteForRole(user?.role))
     } catch {
       setError('Unable to connect to the server. Please try again.')
+      toast.error('Sign in error: Unable to connect to the server.', { style: { background: '#fff', color: '#ef4444', fontWeight: 600 } })
     } finally {
       setIsSubmitting(false)
     }
