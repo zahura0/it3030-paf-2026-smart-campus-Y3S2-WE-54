@@ -1,14 +1,8 @@
-import { useState } from 'react'
-
-const sampleStudents = [
-  { id: 1, fullName: 'Kasun Perera', studentEmail: 'kasun.perera@campus.edu', studentId: 'IT20200145', contactNumber: '0771234567', faculty: 'Faculty of Computing', programme: 'BSc (Hons) in Information Technology', status: 'Pending', appliedDate: '2026-04-06' },
-  { id: 2, fullName: 'Nimali Fernando', studentEmail: 'nimali.fernando@campus.edu', studentId: 'BM20200089', contactNumber: '0769876543', faculty: 'Faculty of Business', programme: 'BSc (Hons) in Business Management', status: 'Approved', appliedDate: '2026-04-04' },
-  { id: 3, fullName: 'Tharindu Silva', studentEmail: 'tharindu.silva@campus.edu', studentId: 'EN20200032', contactNumber: '0751122334', faculty: 'Faculty of Engineering', programme: 'BSc (Hons) in Computer Science & Engineering', status: 'Pending', appliedDate: '2026-04-07' },
-  { id: 4, fullName: 'Dilini Jayawardena', studentEmail: 'dilini.j@campus.edu', studentId: 'IT20200201', contactNumber: '0782233445', faculty: 'Faculty of Computing', programme: 'BSc (Hons) in Cyber Security', status: 'Rejected', appliedDate: '2026-04-02' },
-  { id: 5, fullName: 'Ravindu Bandara', studentEmail: 'ravindu.b@campus.edu', studentId: 'BM20200115', contactNumber: '0713344556', faculty: 'Faculty of Business', programme: 'BSc (Hons) in Hotel Management', status: 'Approved', appliedDate: '2026-04-03' },
-  { id: 6, fullName: 'Sachini Wijesinghe', studentEmail: 'sachini.w@campus.edu', studentId: 'IT20200178', contactNumber: '0724455667', faculty: 'Faculty of Computing', programme: 'BSc (Hons) in Software Engineering', status: 'Pending', appliedDate: '2026-04-08' },
-  { id: 7, fullName: 'Amith Rathnayake', studentEmail: 'amith.r@campus.edu', studentId: 'EN20200055', contactNumber: '0765566778', faculty: 'Faculty of Engineering', programme: 'BSc (Hons) in Architecture', status: 'Approved', appliedDate: '2026-04-01' },
-]
+import { useEffect, useState } from 'react'
+import toast from 'react-hot-toast'
+import { useAuth } from '../../context/AuthContext.jsx'
+import { apiFetch } from '../../utils/api.js'
+import { toStatusLabel } from '../../utils/auth.js'
 
 const statusColor = {
   Pending: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -31,13 +25,44 @@ const rejectionReasons = [
 ]
 
 export default function StudentApplications() {
+  const { token } = useAuth()
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('All')
-  const [students, setStudents] = useState(sampleStudents)
+  const [students, setStudents] = useState([])
+  const [loading, setLoading] = useState(true)
   const [rejectTarget, setRejectTarget] = useState(null)
+  const [approveTarget, setApproveTarget] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
   const [customReason, setCustomReason] = useState('')
   const [emailSent, setEmailSent] = useState(false)
+  const [isApproving, setIsApproving] = useState(false)
+
+  const fetchApplications = async () => {
+    try {
+      setLoading(true)
+      const res = await apiFetch('/api/admin/applications', { method: 'GET' }, token)
+      if (!res.ok) {
+        const err = await res.text()
+        throw new Error(err || 'Failed to load applications')
+      }
+      const data = await res.json()
+      const normalized = (data || []).map((s) => ({
+        ...s,
+        status: toStatusLabel(s.applicationStatus),
+      }))
+      setStudents(normalized)
+    } catch (err) {
+      toast.error(`Failed to load applications: ${err.message}`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (token) {
+      fetchApplications()
+    }
+  }, [token])
 
   const filtered = students.filter((s) => {
     const q = search.toLowerCase()
@@ -49,8 +74,29 @@ export default function StudentApplications() {
     return matchSearch && matchStatus
   })
 
-  const updateStatus = (id, newStatus) => {
-    setStudents(students.map((s) => (s.id === id ? { ...s, status: newStatus } : s)))
+  const updateStatus = async (id, newStatus) => {
+    try {
+      const res = await apiFetch(
+        `/api/admin/applications/${id}/status`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ status: newStatus.toUpperCase() }),
+        },
+        token
+      )
+
+      if (!res.ok) {
+        const err = await res.text()
+        throw new Error(err || 'Failed to update application status')
+      }
+
+      setStudents((prev) => prev.map((s) => (s.id === id ? { ...s, status: newStatus } : s)))
+      toast.success(`Application ${newStatus.toLowerCase()} successfully`)
+      return true
+    } catch (err) {
+      toast.error(`Failed to update application: ${err.message}`)
+      return false
+    }
   }
 
   const openRejectModal = (student) => {
@@ -60,11 +106,33 @@ export default function StudentApplications() {
     setEmailSent(false)
   }
 
+  const openApproveModal = (student) => {
+    setApproveTarget(student)
+  }
+
+  const closeApproveModal = () => {
+    if (isApproving) return
+    setApproveTarget(null)
+  }
+
+  const confirmApprove = async () => {
+    if (!approveTarget) return
+    setIsApproving(true)
+    const ok = await updateStatus(approveTarget.id, 'Approved')
+    setIsApproving(false)
+    if (ok) {
+      setApproveTarget(null)
+    }
+  }
+
   const confirmReject = () => {
     const reason = rejectReason === 'custom' ? customReason : rejectReason
     if (!reason.trim()) return
-    setStudents(students.map((s) => (s.id === rejectTarget.id ? { ...s, status: 'Rejected', rejectionReason: reason } : s)))
-    setEmailSent(true)
+    updateStatus(rejectTarget.id, 'Rejected').then((ok) => {
+      if (!ok) return
+      setStudents((prev) => prev.map((s) => (s.id === rejectTarget.id ? { ...s, rejectionReason: reason } : s)))
+      setEmailSent(true)
+    })
   }
 
   const closeRejectModal = () => {
@@ -80,11 +148,26 @@ export default function StudentApplications() {
 
   return (
     <div className="space-y-6">
+      {isApproving && (
+        <div className="fixed inset-0 z-[60] bg-black/35 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-light-border px-6 py-5 flex items-center gap-3">
+            <div className="w-6 h-6 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
+            <p className="text-sm font-semibold text-primary">Approving student account...</p>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-primary">Student Applications</h1>
         <p className="text-sm text-primary/50 mt-1">Review and manage student sign-up requests</p>
       </div>
+
+      {loading && (
+        <div className="bg-white rounded-2xl border border-light-border p-4 text-sm text-primary/60">
+          Loading applications...
+        </div>
+      )}
 
       {/* Stats row */}
       <div className="grid grid-cols-3 gap-4">
@@ -194,7 +277,7 @@ export default function StudentApplications() {
                       {s.status === 'Pending' && (
                         <>
                           <button
-                            onClick={() => updateStatus(s.id, 'Approved')}
+                            onClick={() => openApproveModal(s)}
                             className="p-2 rounded-lg hover:bg-green-50 text-primary/40 hover:text-green-600 transition-colors"
                             title="Approve"
                           >
@@ -369,6 +452,54 @@ export default function StudentApplications() {
                 </button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Approval Confirmation Modal */}
+      {approveTarget && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={closeApproveModal}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="px-6 pt-6 pb-4">
+              <div className="flex items-center gap-3 mb-1">
+                <div className="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center">
+                  <svg className="w-5 h-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-gray-900">Approve Student Account</h2>
+                  <p className="text-xs text-gray-400">The student will be able to log in immediately</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 pb-4">
+              <div className="bg-gray-50 rounded-xl p-3 flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
+                  <span className="text-xs font-bold text-primary">{approveTarget.fullName.charAt(0)}</span>
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">{approveTarget.fullName}</p>
+                  <p className="text-xs text-gray-400">{approveTarget.studentId} &middot; {approveTarget.studentEmail}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 pb-6 flex gap-2">
+              <button
+                onClick={closeApproveModal}
+                disabled={isApproving}
+                className="flex-1 px-4 py-2.5 rounded-xl text-sm font-medium border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmApprove}
+                disabled={isApproving}
+                className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold bg-green-600 text-white hover:bg-green-700 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {isApproving ? 'Approving...' : 'Confirm Approval'}
+              </button>
+            </div>
           </div>
         </div>
       )}

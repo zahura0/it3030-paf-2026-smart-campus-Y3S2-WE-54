@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/reservations")
@@ -45,5 +46,20 @@ public class ReservationController {
     public ResponseEntity<List<Reservation>> getReservationsByResource(@PathVariable String resource) {
         List<Reservation> reservations = reservationService.getReservationsByResource(resource);
         return ResponseEntity.ok(reservations);
+    }
+
+    @DeleteMapping("/{bookingId}")
+    public ResponseEntity<?> cancelReservation(
+            @PathVariable Long bookingId,
+            @RequestParam String email
+    ) {
+        try {
+            reservationService.cancelReservation(bookingId, email);
+            return ResponseEntity.ok(Map.of("message", "Reservation canceled successfully."));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("An error occurred while canceling the reservation.");
+        }
     }
 }
