@@ -1,14 +1,8 @@
-import { useState } from 'react'
-
-const sampleStudents = [
-  { id: 1, fullName: 'Kasun Perera', studentEmail: 'kasun.perera@campus.edu', studentId: 'IT20200145', contactNumber: '0771234567', faculty: 'Faculty of Computing', programme: 'BSc (Hons) in Information Technology', status: 'Pending', appliedDate: '2026-04-06' },
-  { id: 2, fullName: 'Nimali Fernando', studentEmail: 'nimali.fernando@campus.edu', studentId: 'BM20200089', contactNumber: '0769876543', faculty: 'Faculty of Business', programme: 'BSc (Hons) in Business Management', status: 'Approved', appliedDate: '2026-04-04' },
-  { id: 3, fullName: 'Tharindu Silva', studentEmail: 'tharindu.silva@campus.edu', studentId: 'EN20200032', contactNumber: '0751122334', faculty: 'Faculty of Engineering', programme: 'BSc (Hons) in Computer Science & Engineering', status: 'Pending', appliedDate: '2026-04-07' },
-  { id: 4, fullName: 'Dilini Jayawardena', studentEmail: 'dilini.j@campus.edu', studentId: 'IT20200201', contactNumber: '0782233445', faculty: 'Faculty of Computing', programme: 'BSc (Hons) in Cyber Security', status: 'Rejected', appliedDate: '2026-04-02' },
-  { id: 5, fullName: 'Ravindu Bandara', studentEmail: 'ravindu.b@campus.edu', studentId: 'BM20200115', contactNumber: '0713344556', faculty: 'Faculty of Business', programme: 'BSc (Hons) in Hotel Management', status: 'Approved', appliedDate: '2026-04-03' },
-  { id: 6, fullName: 'Sachini Wijesinghe', studentEmail: 'sachini.w@campus.edu', studentId: 'IT20200178', contactNumber: '0724455667', faculty: 'Faculty of Computing', programme: 'BSc (Hons) in Software Engineering', status: 'Pending', appliedDate: '2026-04-08' },
-  { id: 7, fullName: 'Amith Rathnayake', studentEmail: 'amith.r@campus.edu', studentId: 'EN20200055', contactNumber: '0765566778', faculty: 'Faculty of Engineering', programme: 'BSc (Hons) in Architecture', status: 'Approved', appliedDate: '2026-04-01' },
-]
+import { useEffect, useState } from 'react'
+import toast from 'react-hot-toast'
+import { useAuth } from '../../context/AuthContext.jsx'
+import { apiFetch } from '../../utils/api.js'
+import { toStatusLabel } from '../../utils/auth.js'
 
 const statusColor = {
   Pending: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -31,13 +25,42 @@ const rejectionReasons = [
 ]
 
 export default function StudentApplications() {
+  const { token } = useAuth()
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('All')
-  const [students, setStudents] = useState(sampleStudents)
+  const [students, setStudents] = useState([])
+  const [loading, setLoading] = useState(true)
   const [rejectTarget, setRejectTarget] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
   const [customReason, setCustomReason] = useState('')
   const [emailSent, setEmailSent] = useState(false)
+
+  const fetchApplications = async () => {
+    try {
+      setLoading(true)
+      const res = await apiFetch('/api/admin/applications', { method: 'GET' }, token)
+      if (!res.ok) {
+        const err = await res.text()
+        throw new Error(err || 'Failed to load applications')
+      }
+      const data = await res.json()
+      const normalized = (data || []).map((s) => ({
+        ...s,
+        status: toStatusLabel(s.applicationStatus),
+      }))
+      setStudents(normalized)
+    } catch (err) {
+      toast.error(`Failed to load applications: ${err.message}`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (token) {
+      fetchApplications()
+    }
+  }, [token])
 
   const filtered = students.filter((s) => {
     const q = search.toLowerCase()
@@ -49,8 +72,29 @@ export default function StudentApplications() {
     return matchSearch && matchStatus
   })
 
-  const updateStatus = (id, newStatus) => {
-    setStudents(students.map((s) => (s.id === id ? { ...s, status: newStatus } : s)))
+  const updateStatus = async (id, newStatus) => {
+    try {
+      const res = await apiFetch(
+        `/api/admin/applications/${id}/status`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ status: newStatus.toUpperCase() }),
+        },
+        token
+      )
+
+      if (!res.ok) {
+        const err = await res.text()
+        throw new Error(err || 'Failed to update application status')
+      }
+
+      setStudents((prev) => prev.map((s) => (s.id === id ? { ...s, status: newStatus } : s)))
+      toast.success(`Application ${newStatus.toLowerCase()} successfully`)
+      return true
+    } catch (err) {
+      toast.error(`Failed to update application: ${err.message}`)
+      return false
+    }
   }
 
   const openRejectModal = (student) => {
@@ -63,8 +107,11 @@ export default function StudentApplications() {
   const confirmReject = () => {
     const reason = rejectReason === 'custom' ? customReason : rejectReason
     if (!reason.trim()) return
-    setStudents(students.map((s) => (s.id === rejectTarget.id ? { ...s, status: 'Rejected', rejectionReason: reason } : s)))
-    setEmailSent(true)
+    updateStatus(rejectTarget.id, 'Rejected').then((ok) => {
+      if (!ok) return
+      setStudents((prev) => prev.map((s) => (s.id === rejectTarget.id ? { ...s, rejectionReason: reason } : s)))
+      setEmailSent(true)
+    })
   }
 
   const closeRejectModal = () => {
@@ -85,6 +132,12 @@ export default function StudentApplications() {
         <h1 className="text-2xl font-bold text-primary">Student Applications</h1>
         <p className="text-sm text-primary/50 mt-1">Review and manage student sign-up requests</p>
       </div>
+
+      {loading && (
+        <div className="bg-white rounded-2xl border border-light-border p-4 text-sm text-primary/60">
+          Loading applications...
+        </div>
+      )}
 
       {/* Stats row */}
       <div className="grid grid-cols-3 gap-4">

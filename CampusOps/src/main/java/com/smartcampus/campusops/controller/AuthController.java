@@ -43,15 +43,18 @@ public class AuthController {
             String token = jwtUtil.generateToken(user.getStudentEmail());
             return ResponseEntity.ok(Map.of(
                 "token", token,
-                "user", Map.of(
-                    "id", user.getId(),
-                    "fullName", user.getFullName(),
-                    "studentEmail", user.getStudentEmail(),
-                    "studentId", user.getStudentId() != null ? user.getStudentId() : "",
-                    "faculty", user.getFaculty() != null ? user.getFaculty() : "",
-                    "programme", user.getProgramme() != null ? user.getProgramme() : "",
-                    "contactNumber", user.getContactNumber() != null ? user.getContactNumber() : "",
-                    "idCardUrl", user.getIdCardUrl() != null ? user.getIdCardUrl() : ""
+                "user", Map.ofEntries(
+                    Map.entry("id", user.getId()),
+                    Map.entry("fullName", user.getFullName()),
+                    Map.entry("studentEmail", user.getStudentEmail()),
+                    Map.entry("studentId", user.getStudentId() != null ? user.getStudentId() : ""),
+                    Map.entry("faculty", user.getFaculty() != null ? user.getFaculty() : ""),
+                    Map.entry("programme", user.getProgramme() != null ? user.getProgramme() : ""),
+                    Map.entry("contactNumber", user.getContactNumber() != null ? user.getContactNumber() : ""),
+                    Map.entry("idCardUrl", user.getIdCardUrl() != null ? user.getIdCardUrl() : ""),
+                    Map.entry("role", user.getRole() != null ? user.getRole() : "STUDENT"),
+                    Map.entry("applicationStatus", user.getApplicationStatus() != null ? user.getApplicationStatus() : "PENDING"),
+                    Map.entry("accountStatus", user.getAccountStatus() != null ? user.getAccountStatus() : "PENDING")
                 )
             ));
         } else {

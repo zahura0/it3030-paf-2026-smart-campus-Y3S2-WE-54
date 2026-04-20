@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext.jsx'
+import { toRoleLabel } from '../utils/auth.js'
 
 const navItems = [
   {
@@ -80,6 +82,12 @@ const navItems = [
 export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const navigate = useNavigate()
+  const { user, logout } = useAuth()
+
+  const handleLogout = () => {
+    logout()
+    navigate('/login')
+  }
 
   return (
     <div className="min-h-screen bg-[#f4f6fb] flex font-sans">
@@ -132,12 +140,12 @@ export default function AdminLayout() {
               <span className="text-accent-orange font-bold text-sm">A</span>
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-primary truncate">Admin User</p>
-              <p className="text-xs text-primary/40 truncate">admin@campus.edu</p>
+              <p className="text-sm font-semibold text-primary truncate">{user?.fullName || 'Admin User'}</p>
+              <p className="text-xs text-primary/40 truncate">{toRoleLabel(user?.role)} &middot; {user?.studentEmail || 'admin@campus.edu'}</p>
             </div>
           </div>
           <button
-            onClick={() => navigate('/login')}
+            onClick={handleLogout}
             className="w-full mt-3 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 transition-colors"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" /></svg>

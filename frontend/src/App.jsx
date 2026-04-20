@@ -19,8 +19,13 @@ import TechnicianLayout from './layouts/TechnicianLayout'
 import TechnicianDashboard from './pages/technician/TechnicianDashboard'
 import MyAssignedTickets from './pages/technician/MyAssignedTickets'
 import TechnicianSchedule from './pages/technician/TechnicianSchedule'
+import ProtectedRoute from './components/ProtectedRoute.jsx'
+import { useAuth } from './context/AuthContext.jsx'
+import { getDefaultRouteForRole } from './utils/auth.js'
 
 function App() {
+  const { user } = useAuth()
+
   return (
     <Routes>
       {/* Main layout with header & footer */}
@@ -34,7 +39,14 @@ function App() {
       </Route>
 
       {/* Admin layout with sidebar */}
-      <Route path="/admin" element={<AdminLayout />}>
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN']}>
+            <AdminLayout />
+          </ProtectedRoute>
+        }
+      >
         <Route index element={<Dashboard />} />
         <Route path="resources" element={<ManageResources />} />
         <Route path="bookings" element={<BookingManagement />} />
@@ -46,12 +58,20 @@ function App() {
       </Route>
 
       {/* Technician layout */}
-      <Route path="/technician" element={<TechnicianLayout />}>
+      <Route
+        path="/technician"
+        element={
+          <ProtectedRoute allowedRoles={['TECHNICIAN']}>
+            <TechnicianLayout />
+          </ProtectedRoute>
+        }
+      >
         <Route index element={<TechnicianDashboard />} />
         <Route path="tickets" element={<MyAssignedTickets />} />
         <Route path="schedule" element={<TechnicianSchedule />} />
       </Route>
 
+      <Route path="/" element={<Navigate to={getDefaultRouteForRole(user?.role)} replace />} />
       <Route path="*" element={<Navigate to="/home" replace />} />
     </Routes>
   )

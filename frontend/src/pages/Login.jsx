@@ -4,6 +4,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast';
 import sha256 from 'js-sha256';
 import { useAuth } from '../context/AuthContext.jsx';
+import { getDefaultRouteForRole } from '../utils/auth.js';
+import { apiFetch } from '../utils/api.js';
 
 
 export default function Login() {
@@ -18,16 +20,15 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await fetch('http://localhost:8080/api/auth/login', {
+      const res = await apiFetch('/api/auth/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password: sha256(password) })
       });
       if (res.ok) {
         const data = await res.json();
         login(data.user, data.token);
         toast.success('Signed in successfully!', { style: { background: '#fff', color: '#22c55e', fontWeight: 600 } });
-        navigate('/home');
+        navigate(getDefaultRouteForRole(data?.user?.role));
       } else {
         const err = await res.text();
         toast.error('Sign in failed: ' + err, { style: { background: '#fff', color: '#ef4444', fontWeight: 600 } });
