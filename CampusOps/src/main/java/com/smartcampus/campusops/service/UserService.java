@@ -14,6 +14,15 @@ import java.util.Optional;
 
 @Service
 public class UserService {
+        public enum LoginStatus {
+            SUCCESS,
+            INVALID_CREDENTIALS,
+            PENDING_APPROVAL,
+            ACCOUNT_INACTIVE
+        }
+
+        public record LoginResult(User user, LoginStatus status) {}
+
     @Autowired
     private UserRepository userRepository;
     @Autowired
@@ -33,19 +42,27 @@ public class UserService {
     }
 
     public User login(String email, String password) {
+        LoginResult loginResult = authenticate(email, password);
+        return loginResult.status() == LoginStatus.SUCCESS ? loginResult.user() : null;
+    }
+
+    public LoginResult authenticate(String email, String password) {
         User user = userRepository.findByStudentEmail(email);
         if (user == null || !user.getPassword().equals(password)) {
-            return null;
+            return new LoginResult(null, LoginStatus.INVALID_CREDENTIALS);
         }
 
         ensureDefaultsForExistingUser(user);
 
-        if ("APPROVED".equalsIgnoreCase(user.getApplicationStatus())
-                && "ACTIVE".equalsIgnoreCase(user.getAccountStatus())) {
-            return user;
+        if (!"APPROVED".equalsIgnoreCase(user.getApplicationStatus())) {
+            return new LoginResult(null, LoginStatus.PENDING_APPROVAL);
         }
 
-        return null;
+        if (!"ACTIVE".equalsIgnoreCase(user.getAccountStatus())) {
+            return new LoginResult(null, LoginStatus.ACCOUNT_INACTIVE);
+        }
+
+        return new LoginResult(user, LoginStatus.SUCCESS);
     }
 
     public List<User> getPendingApplications() {

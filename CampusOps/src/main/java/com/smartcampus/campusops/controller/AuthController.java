@@ -38,8 +38,10 @@ public class AuthController {
     }
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest) {
-        var user = userService.login(loginRequest.getEmail(), loginRequest.getPassword());
-        if (user != null) {
+        var loginResult = userService.authenticate(loginRequest.getEmail(), loginRequest.getPassword());
+        var user = loginResult.user();
+
+        if (loginResult.status() == UserService.LoginStatus.SUCCESS && user != null) {
             String token = jwtUtil.generateToken(user.getStudentEmail());
             return ResponseEntity.ok(Map.of(
                 "token", token,
@@ -57,9 +59,17 @@ public class AuthController {
                     Map.entry("accountStatus", user.getAccountStatus() != null ? user.getAccountStatus() : "PENDING")
                 )
             ));
-        } else {
-            return ResponseEntity.status(401).body("Invalid credentials");
         }
+
+        if (loginResult.status() == UserService.LoginStatus.PENDING_APPROVAL) {
+            return ResponseEntity.status(403).body("Your account is pending admin approval.");
+        }
+
+        if (loginResult.status() == UserService.LoginStatus.ACCOUNT_INACTIVE) {
+            return ResponseEntity.status(403).body("Your account is not active. Please contact admin.");
+        }
+
+        return ResponseEntity.status(401).body("Invalid credentials");
     }
 
     public static class LoginRequest {

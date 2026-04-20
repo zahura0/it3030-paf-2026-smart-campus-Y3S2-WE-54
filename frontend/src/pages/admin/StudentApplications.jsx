@@ -31,9 +31,11 @@ export default function StudentApplications() {
   const [students, setStudents] = useState([])
   const [loading, setLoading] = useState(true)
   const [rejectTarget, setRejectTarget] = useState(null)
+  const [approveTarget, setApproveTarget] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
   const [customReason, setCustomReason] = useState('')
   const [emailSent, setEmailSent] = useState(false)
+  const [isApproving, setIsApproving] = useState(false)
 
   const fetchApplications = async () => {
     try {
@@ -104,6 +106,25 @@ export default function StudentApplications() {
     setEmailSent(false)
   }
 
+  const openApproveModal = (student) => {
+    setApproveTarget(student)
+  }
+
+  const closeApproveModal = () => {
+    if (isApproving) return
+    setApproveTarget(null)
+  }
+
+  const confirmApprove = async () => {
+    if (!approveTarget) return
+    setIsApproving(true)
+    const ok = await updateStatus(approveTarget.id, 'Approved')
+    setIsApproving(false)
+    if (ok) {
+      setApproveTarget(null)
+    }
+  }
+
   const confirmReject = () => {
     const reason = rejectReason === 'custom' ? customReason : rejectReason
     if (!reason.trim()) return
@@ -127,6 +148,15 @@ export default function StudentApplications() {
 
   return (
     <div className="space-y-6">
+      {isApproving && (
+        <div className="fixed inset-0 z-[60] bg-black/35 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-light-border px-6 py-5 flex items-center gap-3">
+            <div className="w-6 h-6 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
+            <p className="text-sm font-semibold text-primary">Approving student account...</p>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-primary">Student Applications</h1>
@@ -247,7 +277,7 @@ export default function StudentApplications() {
                       {s.status === 'Pending' && (
                         <>
                           <button
-                            onClick={() => updateStatus(s.id, 'Approved')}
+                            onClick={() => openApproveModal(s)}
                             className="p-2 rounded-lg hover:bg-green-50 text-primary/40 hover:text-green-600 transition-colors"
                             title="Approve"
                           >
@@ -422,6 +452,54 @@ export default function StudentApplications() {
                 </button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Approval Confirmation Modal */}
+      {approveTarget && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={closeApproveModal}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="px-6 pt-6 pb-4">
+              <div className="flex items-center gap-3 mb-1">
+                <div className="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center">
+                  <svg className="w-5 h-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-gray-900">Approve Student Account</h2>
+                  <p className="text-xs text-gray-400">The student will be able to log in immediately</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 pb-4">
+              <div className="bg-gray-50 rounded-xl p-3 flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
+                  <span className="text-xs font-bold text-primary">{approveTarget.fullName.charAt(0)}</span>
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">{approveTarget.fullName}</p>
+                  <p className="text-xs text-gray-400">{approveTarget.studentId} &middot; {approveTarget.studentEmail}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 pb-6 flex gap-2">
+              <button
+                onClick={closeApproveModal}
+                disabled={isApproving}
+                className="flex-1 px-4 py-2.5 rounded-xl text-sm font-medium border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmApprove}
+                disabled={isApproving}
+                className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold bg-green-600 text-white hover:bg-green-700 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {isApproving ? 'Approving...' : 'Confirm Approval'}
+              </button>
+            </div>
           </div>
         </div>
       )}
