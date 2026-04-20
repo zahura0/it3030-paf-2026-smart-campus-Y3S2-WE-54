@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 const sampleFacilities = [
   { id: 'FAC-001', name: 'Main Academic Building', type: 'Academic', floors: 4, location: 'Block A, North Campus', resources: 18, status: 'Operational', amenities: ['Wi-Fi', 'CCTV', 'Air Conditioning', 'Elevator'], image: 'main_building.jpg' },
@@ -9,15 +9,22 @@ const sampleFacilities = [
   { id: 'FAC-006', name: 'Library & Research Hub', type: 'Library', floors: 3, location: 'Block A, Central Campus', resources: 10, status: 'Operational', amenities: ['Wi-Fi', 'Silent Zones', 'CCTV', 'Study Rooms', 'Printers'], image: 'library.jpg' },
 ]
 
-const sampleResources = [
-  { id: 'RES-001', name: 'Lecture Hall A', type: 'Room', capacity: 120, status: 'Available', faculty: 'Faculty of Computing', facilityId: 'FAC-002', floor: 'Ground Floor', amenities: ['Projector', 'Whiteboard', 'AC', 'Mic System'] },
-  { id: 'RES-002', name: 'Computer Lab 01', type: 'Lab', capacity: 40, status: 'In Use', faculty: 'Faculty of Computing', facilityId: 'FAC-002', floor: '1st Floor', amenities: ['40 Workstations', 'Projector', 'AC', 'Network Ports'] },
-  { id: 'RES-003', name: 'Projector – Epson #12', type: 'Equipment', capacity: null, status: 'Available', faculty: 'Shared', facilityId: 'FAC-001', floor: 'Storage', amenities: ['HDMI', 'VGA', 'Remote'] },
-  { id: 'RES-004', name: 'Conference Room B', type: 'Room', capacity: 30, status: 'Maintenance', faculty: 'Faculty of Business', facilityId: 'FAC-003', floor: '2nd Floor', amenities: ['Smart TV', 'Whiteboard', 'AC', 'Video Conferencing'] },
-  { id: 'RES-005', name: 'Engineering Workshop', type: 'Lab', capacity: 50, status: 'Available', faculty: 'Faculty of Engineering', facilityId: 'FAC-004', floor: 'Ground Floor', amenities: ['Workbenches', 'Power Tools', 'Safety Gear', 'Ventilation'] },
-  { id: 'RES-006', name: 'Seminar Hall 02', type: 'Room', capacity: 80, status: 'In Use', faculty: 'Faculty of Business', facilityId: 'FAC-003', floor: '1st Floor', amenities: ['Projector', 'Podium', 'AC', 'Recording System'] },
-  { id: 'RES-007', name: 'Network Lab', type: 'Lab', capacity: 30, status: 'Available', faculty: 'Faculty of Computing', facilityId: 'FAC-002', floor: '2nd Floor', amenities: ['Cisco Switches', 'Routers', 'Patch Panels', 'Workstations'] },
-  { id: 'RES-008', name: 'Electronics Lab', type: 'Lab', capacity: 35, status: 'In Use', faculty: 'Faculty of Engineering', facilityId: 'FAC-004', floor: '1st Floor', amenities: ['Oscilloscopes', 'Signal Generators', 'Soldering Stations'] },
+const API_BASE_URL = 'http://localhost:8080/api/resources'
+
+const resourceTypeOptions = ['ROOM', 'LAB', 'EQUIPMENT', 'LECTURE_HALL']
+const resourceStatusOptions = ['AVAILABLE', 'IN_USE', 'MAINTENANCE']
+const floorOptions = Array.from({ length: 12 }, (_, index) => String(index + 3))
+const facilityOptions = [
+  'New Building',
+  'Main Academic Building',
+  'Engineering Building',
+]
+const facultyOptions = [
+  'Faculty of Computing',
+  'Faculty of Business',
+  'Faculty of Engineering',
+  'Faculty of Humanities & Science',
+  'Faculty of Architecture',
 ]
 
 const statusColor = {
@@ -32,6 +39,7 @@ const typeColor = {
   Room: 'bg-purple-50 text-purple-700',
   Lab: 'bg-amber-50 text-amber-700',
   Equipment: 'bg-cyan-50 text-cyan-700',
+  'Lecture Hall': 'bg-indigo-50 text-indigo-700',
 }
 
 const facilityTypeColor = {
@@ -46,22 +54,219 @@ export default function ManageResources() {
   const [search, setSearch] = useState('')
   const [filterType, setFilterType] = useState('All')
   const [selectedFacility, setSelectedFacility] = useState(null)
-
-  const filteredResources = sampleResources.filter((r) => {
-    const q = search.toLowerCase()
-    const matchSearch = r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)
-    const matchType = filterType === 'All' || r.type === filterType
-    return matchSearch && matchType
+  const [resources, setResources] = useState([])
+  const [isLoadingResources, setIsLoadingResources] = useState(false)
+  const [resourceError, setResourceError] = useState('')
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [formErrors, setFormErrors] = useState({})
+  const [formData, setFormData] = useState({
+    resourceId: '',
+    resource: '',
+    facility: '',
+    floor: '',
+    type: '',
+    faculty: '',
+    capacity: '',
+    status: '',
   })
+
+  const normalizeType = (type) => {
+    if (!type) return ''
+    return type.toString().trim().toUpperCase().replace(/\s+/g, '_')
+  }
+
+  const normalizeStatus = (status) => {
+    if (!status) return ''
+    return status.toString().trim().toUpperCase().replace(/\s+/g, '_')
+  }
+
+  const toLabel = (value, normalizer) => {
+    const normalized = normalizer(value)
+    return normalized
+      .split('_')
+      .filter(Boolean)
+      .map((segment) => segment.charAt(0) + segment.slice(1).toLowerCase())
+      .join(' ')
+  }
+
+  const formatType = (type) => toLabel(type, normalizeType)
+
+  const formatStatus = (status) => toLabel(status, normalizeStatus)
+
+  const loadResources = async () => {
+    setIsLoadingResources(true)
+    setResourceError('')
+    try {
+      const response = await fetch(API_BASE_URL)
+      if (!response.ok) {
+        throw new Error('Failed to load resources')
+      }
+      const data = await response.json()
+      setResources(Array.isArray(data) ? data : [])
+    } catch (error) {
+      setResourceError(error.message || 'Unable to load resources right now')
+    } finally {
+      setIsLoadingResources(false)
+    }
+  }
+
+  useEffect(() => {
+    loadResources()
+  }, [])
+
+  const validateForm = () => {
+    const errors = {}
+
+    if (!/^\d{4}$/.test(formData.resourceId.trim())) {
+      errors.resourceId = 'ID must be exactly 4 digits'
+    }
+
+    const resourceValue = formData.resource.trim()
+    if (resourceValue.length < 2 || resourceValue.length > 50) {
+      errors.resource = 'Resource must be between 2 and 50 characters'
+    } else if (!/^[A-Za-z0-9 ]+$/.test(resourceValue)) {
+      errors.resource = 'Resource can contain only letters, numbers, and spaces'
+    } else if (!/[A-Za-z]/.test(resourceValue)) {
+      errors.resource = 'Resource must include at least one letter'
+    } else {
+      const digitCount = (resourceValue.match(/\d/g) || []).length
+      if (digitCount > 4) {
+        errors.resource = 'Numbers are optional, but if added they must be 4 or fewer'
+      }
+    }
+
+    if (!facilityOptions.includes(formData.facility)) {
+      errors.facility = 'Facility is required'
+    }
+
+    if (!floorOptions.includes(formData.floor)) {
+      errors.floor = 'Floor must be selected from 3 to 14'
+    }
+
+    if (!resourceTypeOptions.includes(formData.type)) {
+      errors.type = 'Type is required'
+    }
+
+    if (!facultyOptions.includes(formData.faculty)) {
+      errors.faculty = 'Faculty is required'
+    }
+
+    if (!/^\d{1,3}$/.test(formData.capacity)) {
+      errors.capacity = 'Capacity must contain digits only'
+    } else {
+      const capacityNumber = Number(formData.capacity)
+      if (!Number.isInteger(capacityNumber) || capacityNumber < 1 || capacityNumber > 200) {
+        errors.capacity = 'Capacity must be between 1 and 200'
+      }
+    }
+
+    if (!resourceStatusOptions.includes(formData.status)) {
+      errors.status = 'Status is required'
+    }
+
+    return errors
+  }
+
+  const onFormFieldChange = (field, value) => {
+    setFormData((prev) => ({ ...prev, [field]: value }))
+    setFormErrors((prev) => ({ ...prev, [field]: undefined, message: undefined }))
+  }
+
+  const resetForm = () => {
+    setFormData({
+      resourceId: '',
+      resource: '',
+      facility: '',
+      floor: '',
+      type: '',
+      faculty: '',
+      capacity: '',
+      status: '',
+    })
+    setFormErrors({})
+  }
+
+  const openAddResourceModal = () => {
+    resetForm()
+    setIsAddModalOpen(true)
+  }
+
+  const closeAddResourceModal = () => {
+    if (!isSubmitting) {
+      setIsAddModalOpen(false)
+    }
+  }
+
+  const handleCreateResource = async (e) => {
+    e.preventDefault()
+
+    const clientErrors = validateForm()
+    if (Object.keys(clientErrors).length > 0) {
+      setFormErrors(clientErrors)
+      return
+    }
+
+    setIsSubmitting(true)
+    setFormErrors({})
+
+    try {
+      const payload = {
+        resourceId: formData.resourceId.trim(),
+        resource: formData.resource.trim(),
+        facility: formData.facility.trim(),
+        floor: formData.floor.trim(),
+        type: normalizeType(formData.type),
+        faculty: formData.faculty.trim(),
+        capacity: Number(formData.capacity),
+        status: normalizeStatus(formData.status),
+      }
+
+      const response = await fetch(API_BASE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+
+      const data = await response.json().catch(() => ({}))
+
+      if (!response.ok) {
+        const serverErrors = data?.errors || {}
+        setFormErrors({
+          ...serverErrors,
+          message: data?.message || 'Failed to create resource',
+        })
+        return
+      }
+
+      setResources((prev) => [...prev, data])
+      setIsAddModalOpen(false)
+      resetForm()
+    } catch {
+      setFormErrors({ message: 'Network error while creating resource' })
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const filteredResources = useMemo(() => resources.filter((r) => {
+    const q = search.toLowerCase()
+    const resourceName = (r.resource || '').toLowerCase()
+    const resourceId = (r.resourceId || '').toLowerCase()
+    const type = formatType(r.type)
+    const matchSearch = resourceName.includes(q) || resourceId.includes(q)
+    const matchType = filterType === 'All' || type === filterType
+    return matchSearch && matchType
+  }), [resources, search, filterType])
 
   const filteredFacilities = sampleFacilities.filter((f) => {
     const q = search.toLowerCase()
     return f.name.toLowerCase().includes(q) || f.id.toLowerCase().includes(q) || f.location.toLowerCase().includes(q)
   })
 
-  const availableCount = sampleResources.filter((r) => r.status === 'Available').length
-  const inUseCount = sampleResources.filter((r) => r.status === 'In Use').length
-  const maintenanceCount = sampleResources.filter((r) => r.status === 'Maintenance').length
+  const availableCount = resources.filter((r) => formatStatus(r.status) === 'Available').length
+  const inUseCount = resources.filter((r) => formatStatus(r.status) === 'In Use').length
+  const maintenanceCount = resources.filter((r) => formatStatus(r.status) === 'Maintenance').length
 
   return (
     <div className="space-y-6">
@@ -71,7 +276,10 @@ export default function ManageResources() {
           <h1 className="text-2xl font-bold text-primary">Facilities & Resources</h1>
           <p className="text-sm text-primary/50 mt-1">Manage campus facilities catalogue and resource inventory</p>
         </div>
-        <button className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors shadow-md shadow-primary/20">
+        <button
+          onClick={activeTab === 'resources' ? openAddResourceModal : undefined}
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors shadow-md shadow-primary/20"
+        >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
           {activeTab === 'resources' ? 'Add Resource' : 'Add Facility'}
         </button>
@@ -83,7 +291,7 @@ export default function ManageResources() {
           onClick={() => { setActiveTab('resources'); setSearch(''); setFilterType('All') }}
           className={`px-5 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'resources' ? 'bg-primary text-white shadow-sm' : 'text-primary/60 hover:text-primary'}`}
         >
-          Resources ({sampleResources.length})
+          Resources ({resources.length})
         </button>
         <button
           onClick={() => { setActiveTab('facilities'); setSearch(''); setFilterType('All') }}
@@ -140,7 +348,7 @@ export default function ManageResources() {
         </div>
         {activeTab === 'resources' && (
           <div className="flex gap-2">
-            {['All', 'Room', 'Lab', 'Equipment'].map((t) => (
+            {['All', 'Room', 'Lab', 'Equipment', 'Lecture Hall'].map((t) => (
               <button
                 key={t}
                 onClick={() => setFilterType(t)}
@@ -176,32 +384,26 @@ export default function ManageResources() {
               </thead>
               <tbody className="divide-y divide-light-border">
                 {filteredResources.map((r) => (
-                  <tr key={r.id} className="hover:bg-light-input/30 transition-colors">
-                    <td className="px-6 py-4 font-mono text-xs text-primary/50">{r.id}</td>
+                  <tr key={r.id || r.resourceId} className="hover:bg-light-input/30 transition-colors">
+                    <td className="px-6 py-4 font-mono text-xs text-primary/50">{r.resourceId}</td>
                     <td className="px-6 py-4">
-                      <p className="text-sm font-semibold text-primary">{r.name}</p>
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {r.amenities.slice(0, 3).map((a) => (
-                          <span key={a} className="text-[10px] px-1.5 py-0.5 bg-gray-100 text-gray-500 rounded">{a}</span>
-                        ))}
-                        {r.amenities.length > 3 && <span className="text-[10px] px-1.5 py-0.5 bg-gray-100 text-gray-500 rounded">+{r.amenities.length - 3}</span>}
-                      </div>
+                      <p className="text-sm font-semibold text-primary">{r.resource}</p>
                     </td>
                     <td className="px-6 py-4">
-                      <span className={`text-xs font-medium px-2.5 py-1 rounded-lg ${typeColor[r.type]}`}>{r.type}</span>
+                      <span className={`text-xs font-medium px-2.5 py-1 rounded-lg ${typeColor[formatType(r.type)]}`}>{formatType(r.type)}</span>
                     </td>
                     <td className="px-6 py-4 hidden lg:table-cell">
-                      <p className="text-sm text-primary/60">{sampleFacilities.find((f) => f.id === r.facilityId)?.name || '—'}</p>
-                      <p className="text-xs text-primary/40">{r.floor}</p>
+                      <p className="text-sm text-primary/60">{r.facility || '-'}</p>
+                      <p className="text-xs text-primary/40">{r.floor || '-'}</p>
                     </td>
                     <td className="px-6 py-4 hidden md:table-cell">
                       <p className="text-sm text-primary/60">{r.faculty}</p>
                     </td>
                     <td className="px-6 py-4 hidden sm:table-cell">
-                      <p className="text-sm text-primary/60">{r.capacity ?? '—'}</p>
+                      <p className="text-sm text-primary/60">{r.capacity}</p>
                     </td>
                     <td className="px-6 py-4">
-                      <span className={`text-xs font-medium px-3 py-1 rounded-full border ${statusColor[r.status]}`}>{r.status}</span>
+                      <span className={`text-xs font-medium px-3 py-1 rounded-full border ${statusColor[formatStatus(r.status)]}`}>{formatStatus(r.status)}</span>
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-1">
@@ -218,7 +420,18 @@ export default function ManageResources() {
               </tbody>
             </table>
           </div>
-          {filteredResources.length === 0 && (
+          {isLoadingResources && (
+            <div className="py-12 text-center">
+              <p className="text-sm text-primary/40">Loading resources...</p>
+            </div>
+          )}
+          {resourceError && !isLoadingResources && (
+            <div className="py-12 text-center space-y-2">
+              <p className="text-sm text-red-500">{resourceError}</p>
+              <button onClick={loadResources} className="text-xs px-3 py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors">Retry</button>
+            </div>
+          )}
+          {filteredResources.length === 0 && !isLoadingResources && !resourceError && (
             <div className="py-12 text-center">
               <p className="text-sm text-primary/40">No resources found</p>
             </div>
@@ -232,7 +445,7 @@ export default function ManageResources() {
           {filteredFacilities.map((f) => (
             <div key={f.id} className="bg-white rounded-2xl border border-light-border overflow-hidden hover:shadow-md transition-shadow">
               {/* Facility Image Placeholder */}
-              <div className="h-36 bg-gradient-to-br from-primary/5 to-accent-orange/5 flex items-center justify-center relative">
+              <div className="h-36 bg-linear-to-br from-primary/5 to-accent-orange/5 flex items-center justify-center relative">
                 <svg className="w-12 h-12 text-primary/15" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 7.5h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Z" /></svg>
                 <div className="absolute top-3 left-3 flex gap-2">
                   <span className={`text-xs font-medium px-2.5 py-1 rounded-lg ${facilityTypeColor[f.type]}`}>{f.type}</span>
@@ -330,18 +543,178 @@ export default function ManageResources() {
               <div>
                 <p className="text-xs text-gray-400 mb-2">Resources in this Facility</p>
                 <div className="space-y-1.5">
-                  {sampleResources.filter((r) => r.facilityId === selectedFacility.id).map((r) => (
-                    <div key={r.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2">
-                      <div>
-                        <span className="text-sm font-medium text-gray-800">{r.name}</span>
-                        <span className="ml-2 text-xs text-gray-400">{r.floor}</span>
-                      </div>
-                      <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${statusColor[r.status]}`}>{r.status}</span>
+                  <div className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2">
+                    <div>
+                      <span className="text-sm font-medium text-gray-800">Resource linking not configured</span>
                     </div>
-                  ))}
+                    <span className="text-xs font-medium px-2 py-0.5 rounded-full border bg-gray-100 text-gray-600 border-gray-200">Info</span>
+                  </div>
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {isAddModalOpen && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={closeAddResourceModal}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <div>
+                <h2 className="text-lg font-bold text-primary">Add Resource</h2>
+                <p className="text-xs text-primary/40 mt-0.5">ID, Resource, Type, Faculty, Capacity, Status</p>
+              </div>
+              <button onClick={closeAddResourceModal} className="text-gray-400 hover:text-gray-600" disabled={isSubmitting}>
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateResource} className="px-6 py-5 space-y-4">
+              {formErrors.message && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {formErrors.message}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">ID</label>
+                  <input
+                    type="text"
+                    value={formData.resourceId}
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={4}
+                    onChange={(e) => {
+                      const nextValue = e.target.value
+                      if (/^\d{0,4}$/.test(nextValue)) {
+                        onFormFieldChange('resourceId', nextValue)
+                      }
+                    }}
+                    placeholder="1001"
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${formErrors.resourceId ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  />
+                  {formErrors.resourceId && <p className="text-xs text-red-500 mt-1">{formErrors.resourceId}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Resource</label>
+                  <input
+                    type="text"
+                    value={formData.resource}
+                    onChange={(e) => onFormFieldChange('resource', e.target.value)}
+                    maxLength={50}
+                    placeholder="Lecture Hall 101"
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${formErrors.resource ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  />
+                  {formErrors.resource && <p className="text-xs text-red-500 mt-1">{formErrors.resource}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Facility</label>
+                  <select
+                    value={formData.facility}
+                    onChange={(e) => onFormFieldChange('facility', e.target.value)}
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary focus:outline-none transition-colors ${formErrors.facility ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  >
+                    <option value="">Select facility</option>
+                    {facilityOptions.map((facility) => (
+                      <option key={facility} value={facility}>{facility}</option>
+                    ))}
+                  </select>
+                  {formErrors.facility && <p className="text-xs text-red-500 mt-1">{formErrors.facility}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Floor</label>
+                  <select
+                    value={formData.floor}
+                    onChange={(e) => onFormFieldChange('floor', e.target.value)}
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary focus:outline-none transition-colors ${formErrors.floor ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  >
+                    <option value="">Select floor</option>
+                    {floorOptions.map((floor) => (
+                      <option key={floor} value={floor}>{floor}</option>
+                    ))}
+                  </select>
+                  {formErrors.floor && <p className="text-xs text-red-500 mt-1">{formErrors.floor}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Type</label>
+                  <select
+                    value={formData.type}
+                    onChange={(e) => onFormFieldChange('type', e.target.value)}
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary focus:outline-none transition-colors ${formErrors.type ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  >
+                    <option value="">Select type</option>
+                    {resourceTypeOptions.map((type) => (
+                      <option key={type} value={type}>{formatType(type)}</option>
+                    ))}
+                  </select>
+                  {formErrors.type && <p className="text-xs text-red-500 mt-1">{formErrors.type}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Faculty</label>
+                  <select
+                    value={formData.faculty}
+                    onChange={(e) => onFormFieldChange('faculty', e.target.value)}
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary focus:outline-none transition-colors ${formErrors.faculty ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  >
+                    <option value="">Select faculty</option>
+                    {facultyOptions.map((faculty) => (
+                      <option key={faculty} value={faculty}>{faculty}</option>
+                    ))}
+                  </select>
+                  {formErrors.faculty && <p className="text-xs text-red-500 mt-1">{formErrors.faculty}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Capacity</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={3}
+                    value={formData.capacity}
+                    onChange={(e) => {
+                      const nextValue = e.target.value
+                      if (/^\d{0,3}$/.test(nextValue)) {
+                        onFormFieldChange('capacity', nextValue)
+                      }
+                    }}
+                    placeholder="60"
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${formErrors.capacity ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  />
+                  {formErrors.capacity && <p className="text-xs text-red-500 mt-1">{formErrors.capacity}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Status</label>
+                  <select
+                    value={formData.status}
+                    onChange={(e) => onFormFieldChange('status', e.target.value)}
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary focus:outline-none transition-colors ${formErrors.status ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  >
+                    <option value="">Select status</option>
+                    {resourceStatusOptions.map((status) => (
+                      <option key={status} value={status}>{formatStatus(status)}</option>
+                    ))}
+                  </select>
+                  {formErrors.status && <p className="text-xs text-red-500 mt-1">{formErrors.status}</p>}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button type="button" onClick={closeAddResourceModal} disabled={isSubmitting} className="px-4 py-2 rounded-lg text-sm font-medium border border-light-border text-primary/60 hover:bg-primary/5 transition-colors disabled:opacity-50">
+                  Cancel
+                </button>
+                <button type="submit" disabled={isSubmitting} className="px-4 py-2 rounded-lg text-sm font-semibold bg-primary text-white hover:bg-primary/90 transition-colors disabled:opacity-50">
+                  {isSubmitting ? 'Saving...' : 'Save Resource'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
