@@ -121,8 +121,8 @@ export default function ManageResources() {
   const validateForm = () => {
     const errors = {}
 
-    if (!/^\d{4}$/.test(formData.resourceId.trim())) {
-      errors.resourceId = 'ID must be exactly 4 digits'
+    if (!/^[A-Za-z0-9]{4}$/.test(formData.resourceId.trim())) {
+      errors.resourceId = 'ID must be exactly 4 letters and/or numbers'
     }
 
     const resourceValue = formData.resource.trim()
@@ -159,8 +159,8 @@ export default function ManageResources() {
       errors.capacity = 'Capacity must contain digits only'
     } else {
       const capacityNumber = Number(formData.capacity)
-      if (!Number.isInteger(capacityNumber) || capacityNumber < 1 || capacityNumber > 200) {
-        errors.capacity = 'Capacity must be between 1 and 200'
+      if (!Number.isInteger(capacityNumber) || capacityNumber < 1 || capacityNumber > 500) {
+        errors.capacity = 'Capacity must be between 1 and 500'
       }
     }
 
@@ -316,11 +316,11 @@ export default function ManageResources() {
   }
 
   const filteredResources = useMemo(() => resources.filter((r) => {
-    const q = search.toLowerCase()
-    const resourceName = (r.resource || '').toLowerCase()
-    const resourceId = (r.resourceId || '').toLowerCase()
+    const q = search.trim().toLowerCase()
+    const resourceName = String(r.resource ?? '').toLowerCase()
+    const resourceId = String(r.resourceId ?? '').toLowerCase()
     const type = formatType(r.type)
-    const matchSearch = resourceName.includes(q) || resourceId.includes(q)
+    const matchSearch = q === '' || resourceId.includes(q) || resourceName.includes(q)
     const matchType = filterType === 'All' || type === filterType
     return matchSearch && matchType
   }), [resources, search, filterType])
@@ -657,16 +657,14 @@ export default function ManageResources() {
                   <input
                     type="text"
                     value={formData.resourceId}
-                    inputMode="numeric"
-                    pattern="[0-9]*"
                     maxLength={4}
                     onChange={(e) => {
-                      const nextValue = e.target.value
-                      if (/^\d{0,4}$/.test(nextValue)) {
+                      const nextValue = e.target.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 4)
+                      if (/^[A-Za-z0-9]{0,4}$/.test(nextValue)) {
                         onFormFieldChange('resourceId', nextValue)
                       }
                     }}
-                    placeholder="1001"
+                    placeholder="A101"
                     className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${formErrors.resourceId ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
                   />
                   {formErrors.resourceId && <p className="text-xs text-red-500 mt-1">{formErrors.resourceId}</p>}
@@ -753,8 +751,19 @@ export default function ManageResources() {
                     pattern="[0-9]*"
                     maxLength={3}
                     value={formData.capacity}
+                    onKeyDown={(e) => {
+                      if (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E') {
+                        e.preventDefault()
+                      }
+                    }}
+                    onPaste={(e) => {
+                      const pastedText = e.clipboardData.getData('text')
+                      if (!/^\d*$/.test(pastedText)) {
+                        e.preventDefault()
+                      }
+                    }}
                     onChange={(e) => {
-                      const nextValue = e.target.value
+                      const nextValue = e.target.value.replace(/\D/g, '').slice(0, 3)
                       if (/^\d{0,3}$/.test(nextValue)) {
                         onFormFieldChange('capacity', nextValue)
                       }
