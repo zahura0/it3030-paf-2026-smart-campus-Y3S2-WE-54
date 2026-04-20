@@ -1,93 +1,170 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import toast from 'react-hot-toast'
 
 import booksImg from '../assets/categories/books.png'
 import cameraImg from '../assets/categories/camera.webp'
 import chairImg from '../assets/categories/chair.webp'
 import computerImg from '../assets/categories/computer.png'
+import labImg from '../assets/categories/lab.webp'
+import sportsImg from '../assets/categories/sports.webp'
+import { useAuth } from '../context/AuthContext.jsx'
+import { apiFetch } from '../utils/api.js'
 
-const categories = [
-  {
-    name: 'Lecture Halls',
-    image: booksImg,
-    accent: 'from-blue-500 to-indigo-600',
-    badge: 'bg-blue-100 text-blue-700',
-    items: [
-      { id: 'LH-001', name: 'Lecture Theater 301', building: 'Block A', floor: '3rd Floor', capacity: 200, status: 'Available' },
-      { id: 'LH-002', name: 'Lecture Theater 102', building: 'Block A', floor: '1st Floor', capacity: 150, status: 'Available' },
-      { id: 'LH-003', name: 'Main Auditorium', building: 'Block C', floor: 'Ground Floor', capacity: 350, status: 'Available' },
-      { id: 'LH-004', name: 'Tutorial Hall 12', building: 'Block B', floor: '2nd Floor', capacity: 60, status: 'Available' },
-    ],
-  },
-  {
-    name: 'Labs',
-    image: computerImg,
-    accent: 'from-purple-500 to-violet-600',
-    badge: 'bg-purple-100 text-purple-700',
-    items: [
-      { id: 'LB-001', name: 'Computer Lab 1', building: 'Block B', floor: '1st Floor', capacity: 40, status: 'Available' },
-      { id: 'LB-002', name: 'Computer Lab 2', building: 'Block B', floor: '2nd Floor', capacity: 40, status: 'Available' },
-      { id: 'LB-003', name: 'Networking Lab', building: 'Block B', floor: '3rd Floor', capacity: 30, status: 'Available' },
-      { id: 'LB-004', name: 'Electronics Lab', building: 'Engineering Wing', floor: '1st Floor', capacity: 28, status: 'Available' },
-      { id: 'LB-005', name: 'Cyber Security Lab', building: 'Block A', floor: '3rd Floor', capacity: 25, status: 'Maintenance' },
-    ],
-  },
-  {
-    name: 'Meeting Rooms',
-    image: chairImg,
-    accent: 'from-amber-500 to-yellow-600',
-    badge: 'bg-amber-100 text-amber-700',
-    items: [
-      { id: 'MR-001', name: 'Conference Room A', building: 'Block A', floor: '2nd Floor', capacity: 20, status: 'Available' },
-      { id: 'MR-002', name: 'Conference Room B', building: 'Block A', floor: '2nd Floor', capacity: 16, status: 'Available' },
-      { id: 'MR-003', name: 'Seminar Room 205', building: 'Block B', floor: '2nd Floor', capacity: 40, status: 'Available' },
-      { id: 'MR-004', name: 'Discussion Room 301', building: 'Block B', floor: '3rd Floor', capacity: 20, status: 'Available' },
-    ],
-  },
-  {
-    name: 'Equipment',
-    image: cameraImg,
-    accent: 'from-orange-500 to-red-500',
-    badge: 'bg-orange-100 text-orange-700',
-    items: [
-      { id: 'EQ-001', name: 'Epson Projector (4K)', building: 'Equipment Store', floor: '-', capacity: null, status: 'Available' },
-      { id: 'EQ-002', name: 'Portable Speaker System', building: 'Equipment Store', floor: '-', capacity: null, status: 'Available' },
-      { id: 'EQ-003', name: 'Wireless Microphone Set', building: 'Equipment Store', floor: '-', capacity: null, status: 'Available' },
-      { id: 'EQ-004', name: 'DSLR Camera - Canon EOS', building: 'Media Room', floor: '-', capacity: null, status: 'Available' },
-      { id: 'EQ-005', name: 'Tripod Stand', building: 'Media Room', floor: '-', capacity: null, status: 'Available' },
-      { id: 'EQ-006', name: 'Arduino Starter Kit', building: 'IoT Lab', floor: '2nd Floor', capacity: null, status: 'Available' },
-      { id: 'EQ-007', name: 'Raspberry Pi 5 Kit', building: 'IoT Lab', floor: '2nd Floor', capacity: null, status: 'Booked' },
-      { id: 'EQ-008', name: 'Portable Whiteboard', building: 'Equipment Store', floor: '-', capacity: null, status: 'Available' },
-    ],
-  },
-]
+const CATEGORY_CONFIG = {
+  'Lecture Halls & Rooms': { image: booksImg, accent: 'from-blue-500 to-indigo-600', badge: 'bg-blue-100 text-blue-700' },
+  'Computer Labs': { image: computerImg, accent: 'from-violet-500 to-indigo-600', badge: 'bg-violet-100 text-violet-700' },
+  'AV & Multimedia Equipment': { image: cameraImg, accent: 'from-orange-500 to-red-500', badge: 'bg-orange-100 text-orange-700' },
+  'Lab Equipment': { image: labImg, accent: 'from-cyan-500 to-teal-600', badge: 'bg-cyan-100 text-cyan-700' },
+  'Furniture & Supplies': { image: chairImg, accent: 'from-amber-500 to-yellow-600', badge: 'bg-amber-100 text-amber-700' },
+  'Sports & Recreation': { image: sportsImg, accent: 'from-emerald-500 to-green-600', badge: 'bg-emerald-100 text-emerald-700' },
+}
 
-const statusStyle = {
-  Available: 'bg-green-50 text-green-700 border-green-200',
-  Booked: 'bg-red-50 text-red-700 border-red-200',
-  Maintenance: 'bg-gray-100 text-gray-500 border-gray-200',
+const STATUS_STYLE = {
+  AVAILABLE: 'bg-green-50 text-green-700 border-green-200',
+  BOOKED: 'bg-red-50 text-red-700 border-red-200',
+  MAINTENANCE: 'bg-gray-100 text-gray-500 border-gray-200',
+}
+
+const initialBookingForm = {
+  date: '',
+  startTime: '',
+  endTime: '',
+  purpose: '',
+  participants: 1,
+}
+
+function statusLabel(status) {
+  const normalized = (status || '').toUpperCase()
+  if (!normalized) return 'Unknown'
+  return normalized.charAt(0) + normalized.slice(1).toLowerCase()
 }
 
 export default function Resources() {
+  const { token } = useAuth()
+
+  const [resources, setResources] = useState([])
   const [activeCategory, setActiveCategory] = useState(null)
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('All')
+  const [loading, setLoading] = useState(true)
 
-  const activeCat = categories.find((c) => c.name === activeCategory)
+  const [bookingTarget, setBookingTarget] = useState(null)
+  const [bookingForm, setBookingForm] = useState(initialBookingForm)
+  const [isSubmittingBooking, setIsSubmittingBooking] = useState(false)
+
+  const fetchResources = async () => {
+    try {
+      setLoading(true)
+      const res = await apiFetch('/api/resources')
+      if (!res.ok) {
+        throw new Error(await res.text())
+      }
+      const data = await res.json()
+      setResources(Array.isArray(data) ? data : [])
+    } catch (err) {
+      toast.error(`Failed to load resources: ${err.message}`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchResources()
+  }, [])
+
+  const groupedCategories = useMemo(() => {
+    const map = new Map()
+    resources.forEach((resource) => {
+      const key = resource.category || 'Other'
+      if (!map.has(key)) {
+        map.set(key, [])
+      }
+      map.get(key).push(resource)
+    })
+
+    return [...map.entries()].map(([name, items]) => ({
+      name,
+      items,
+      ...(CATEGORY_CONFIG[name] || {
+        image: booksImg,
+        accent: 'from-slate-500 to-gray-600',
+        badge: 'bg-slate-100 text-slate-700',
+      }),
+    }))
+  }, [resources])
+
+  const activeCat = groupedCategories.find((c) => c.name === activeCategory)
 
   const filteredItems = activeCat
     ? activeCat.items.filter((item) => {
         const q = search.toLowerCase()
-        const matchSearch = item.name.toLowerCase().includes(q) || item.id.toLowerCase().includes(q) || item.building.toLowerCase().includes(q)
-        const matchStatus = filterStatus === 'All' || item.status === filterStatus
+        const matchSearch =
+          item.name.toLowerCase().includes(q) ||
+          (item.resourceCode || '').toLowerCase().includes(q) ||
+          item.building.toLowerCase().includes(q)
+        const matchStatus = filterStatus === 'All' || statusLabel(item.status) === filterStatus
         return matchSearch && matchStatus
       })
     : []
 
+  const openBookingModal = (item) => {
+    setBookingTarget(item)
+    setBookingForm(initialBookingForm)
+  }
+
+  const closeBookingModal = () => {
+    if (isSubmittingBooking) return
+    setBookingTarget(null)
+    setBookingForm(initialBookingForm)
+  }
+
+  const submitBooking = async () => {
+    if (!bookingTarget) return
+
+    if (!bookingForm.date || !bookingForm.startTime || !bookingForm.endTime || !bookingForm.purpose.trim()) {
+      toast.error('Please fill date, time range and purpose')
+      return
+    }
+
+    const payload = {
+      resourceId: bookingTarget.id,
+      date: bookingForm.date,
+      startTime: bookingForm.startTime,
+      endTime: bookingForm.endTime,
+      purpose: bookingForm.purpose.trim(),
+      participants: Number(bookingForm.participants) || 1,
+    }
+
+    try {
+      setIsSubmittingBooking(true)
+      const res = await apiFetch(
+        '/api/bookings',
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        },
+        token
+      )
+
+      if (!res.ok) {
+        throw new Error(await res.text())
+      }
+
+      const created = await res.json()
+      toast.success(`Booking request created (${created.bookingCode})`)
+      setBookingTarget(null)
+      setBookingForm(initialBookingForm)
+    } catch (err) {
+      toast.error(`Failed to create booking: ${err.message}`)
+    } finally {
+      setIsSubmittingBooking(false)
+    }
+  }
+
   return (
     <div className="py-12 sm:py-16">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
         <div className="mb-10">
           {!activeCategory ? (
             <Link to="/home" className="inline-flex items-center gap-1.5 text-sm text-primary/40 hover:text-primary transition-colors mb-4">
@@ -96,7 +173,11 @@ export default function Resources() {
             </Link>
           ) : (
             <button
-              onClick={() => { setActiveCategory(null); setSearch(''); setFilterStatus('All') }}
+              onClick={() => {
+                setActiveCategory(null)
+                setSearch('')
+                setFilterStatus('All')
+              }}
               className="inline-flex items-center gap-1.5 text-sm text-primary/40 hover:text-primary transition-colors mb-4"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" /></svg>
@@ -104,13 +185,7 @@ export default function Resources() {
             </button>
           )}
           <h1 className="text-3xl sm:text-4xl font-extrabold text-primary tracking-tight">
-            {activeCategory ? (
-              <>
-                {activeCategory.split(' ')[0]} <span className="text-accent-orange">{activeCategory.split(' ').slice(1).join(' ')}</span>
-              </>
-            ) : (
-              <>Campus <span className="text-accent-orange">Resources</span></>
-            )}
+            {activeCategory ? activeCategory : <>Campus <span className="text-accent-orange">Resources</span></>}
           </h1>
           <p className="mt-2 text-primary/40 max-w-lg">
             {activeCategory
@@ -119,46 +194,32 @@ export default function Resources() {
           </p>
         </div>
 
-        {/* ========== CATEGORY CARDS VIEW ========== */}
-        {!activeCategory && (
+        {loading && <div className="text-sm text-primary/60">Loading resources...</div>}
+
+        {!loading && !activeCategory && (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {categories.map((cat) => {
-              const available = cat.items.filter((i) => i.status === 'Available').length
+            {groupedCategories.map((cat) => {
+              const available = cat.items.filter((i) => (i.status || '').toUpperCase() === 'AVAILABLE').length
               return (
                 <button
                   key={cat.name}
                   onClick={() => setActiveCategory(cat.name)}
                   className="group relative rounded-2xl overflow-hidden border border-primary/5 bg-white shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 text-left"
                 >
-                  {/* Card Image */}
                   <div className="relative h-48 overflow-hidden">
                     <div className={`absolute inset-0 bg-linear-to-br ${cat.accent} opacity-10 group-hover:opacity-20 transition-opacity`} />
-                    <img
-                      src={cat.image}
-                      alt={cat.name}
-                      className="w-full h-full object-contain p-6 group-hover:scale-110 transition-transform duration-500"
-                    />
+                    <img src={cat.image} alt={cat.name} className="w-full h-full object-contain p-6 group-hover:scale-110 transition-transform duration-500" />
                     <div className="absolute top-3 right-3">
-                      <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${cat.badge}`}>
-                        {cat.items.length} items
-                      </span>
+                      <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${cat.badge}`}>{cat.items.length} items</span>
                     </div>
                   </div>
-
-                  {/* Card Body */}
                   <div className="p-5 border-t border-primary/5">
-                    <h3 className="text-base font-bold text-primary group-hover:text-accent-orange transition-colors">
-                      {cat.name}
-                    </h3>
+                    <h3 className="text-base font-bold text-primary group-hover:text-accent-orange transition-colors">{cat.name}</h3>
                     <div className="flex items-center justify-between mt-3">
                       <div className="flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-green-500" />
                         <span className="text-xs text-primary/50">{available} available</span>
                       </div>
-                      <span className="text-xs font-semibold text-accent-orange flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        Browse
-                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg>
-                      </span>
                     </div>
                   </div>
                 </button>
@@ -167,23 +228,21 @@ export default function Resources() {
           </div>
         )}
 
-        {/* ========== RESOURCE LIST VIEW ========== */}
         {activeCategory && activeCat && (
           <>
-            {/* Search & Filter Bar */}
             <div className="card-glass rounded-2xl p-4 mb-8 flex flex-col md:flex-row gap-3">
               <div className="relative flex-1">
                 <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-primary/30" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
                 <input
                   type="text"
-                  placeholder="Search by name, ID, or building..."
+                  placeholder="Search by name, code, or building..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 bg-light-input border border-light-border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none focus:border-primary/30 transition-colors"
                 />
               </div>
               <div className="flex gap-1 bg-light-input border border-light-border rounded-xl p-1">
-                {['All', 'Available', 'Booked'].map((s) => (
+                {['All', 'Available', 'Booked', 'Maintenance'].map((s) => (
                   <button
                     key={s}
                     onClick={() => setFilterStatus(s)}
@@ -197,91 +256,110 @@ export default function Resources() {
               </div>
             </div>
 
-            {/* Resource Cards */}
             {filteredItems.length === 0 ? (
               <div className="card-glass rounded-2xl py-16 text-center">
-                <p className="text-primary/40 text-sm">No resources found matching your search</p>
+                <p className="text-primary/40 text-sm">No resources found matching your filter</p>
               </div>
             ) : (
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {filteredItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="group rounded-2xl overflow-hidden border border-primary/5 bg-white shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300"
-                  >
-                    {/* Item Image */}
-                    <div className="relative h-40 overflow-hidden">
-                      <div className={`absolute inset-0 bg-linear-to-br ${activeCat.accent} opacity-5`} />
-                      <img
-                        src={activeCat.image}
-                        alt={item.name}
-                        className="w-full h-full object-contain p-5 group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div className="absolute top-3 right-3">
-                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${statusStyle[item.status]}`}>
-                          {item.status}
-                        </span>
-                      </div>
-                      <div className="absolute top-3 left-3">
-                        <span className="text-[10px] font-mono bg-white/90 backdrop-blur-sm text-primary/50 px-2 py-0.5 rounded-full border border-primary/10">
-                          {item.id}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Item Body */}
-                    <div className="p-4 border-t border-primary/5">
-                      <h3 className="text-sm font-bold text-primary group-hover:text-accent-orange transition-colors mb-2">
-                        {item.name}
-                      </h3>
-
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-primary/40 mb-3">
-                        <span className="flex items-center gap-1">
-                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5M3.75 3v18m16.5-18v18M5.25 3h13.5M6 6.75h1.5M6 10.5h1.5M6 14.25h1.5M13.5 6.75h1.5M13.5 10.5h1.5M13.5 14.25h1.5" /></svg>
-                          {item.building}
-                        </span>
-                        {item.floor !== '-' && <span>{item.floor}</span>}
-                        {item.capacity && (
-                          <span className="flex items-center gap-1">
-                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" /></svg>
-                            {item.capacity} seats
+                {filteredItems.map((item) => {
+                  const normalizedStatus = (item.status || '').toUpperCase()
+                  return (
+                    <div key={item.id} className="group rounded-2xl overflow-hidden border border-primary/5 bg-white shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300">
+                      <div className="relative h-40 overflow-hidden">
+                        <div className={`absolute inset-0 bg-linear-to-br ${activeCat.accent} opacity-5`} />
+                        <img src={activeCat.image} alt={item.name} className="w-full h-full object-contain p-5 group-hover:scale-105 transition-transform duration-500" />
+                        <div className="absolute top-3 right-3">
+                          <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${STATUS_STYLE[normalizedStatus] || STATUS_STYLE.MAINTENANCE}`}>
+                            {statusLabel(normalizedStatus)}
                           </span>
-                        )}
+                        </div>
+                        <div className="absolute top-3 left-3">
+                          <span className="text-[10px] font-mono bg-white/90 backdrop-blur-sm text-primary/50 px-2 py-0.5 rounded-full border border-primary/10">
+                            {item.resourceCode}
+                          </span>
+                        </div>
                       </div>
 
-                      {item.status === 'Available' ? (
-                        <Link
-                          to="/reserve"
-                          state={{ resource: item.name, category: activeCat.name }}
-                          className="w-full block text-center py-2.5 rounded-xl text-xs font-semibold bg-primary text-white hover:bg-primary/90 transition-colors"
-                        >
-                          Reserve Now
-                        </Link>
-                      ) : item.status === 'Booked' ? (
-                        <div className="flex gap-2">
-                          <button disabled className="flex-1 py-2.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-400 cursor-not-allowed">
+                      <div className="p-4 border-t border-primary/5">
+                        <h3 className="text-sm font-bold text-primary group-hover:text-accent-orange transition-colors mb-2">{item.name}</h3>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-primary/40 mb-3">
+                          <span>{item.building}</span>
+                          {item.floor !== '-' && <span>{item.floor}</span>}
+                          {item.capacity && <span>{item.capacity} seats</span>}
+                        </div>
+
+                        {!token ? (
+                          <Link to="/login" className="w-full block text-center py-2.5 rounded-xl text-xs font-semibold bg-primary text-white hover:bg-primary/90 transition-colors">
+                            Login to Reserve
+                          </Link>
+                        ) : normalizedStatus === 'AVAILABLE' ? (
+                          <button
+                            onClick={() => openBookingModal(item)}
+                            className="w-full block text-center py-2.5 rounded-xl text-xs font-semibold bg-primary text-white hover:bg-primary/90 transition-colors"
+                          >
+                            Reserve Now
+                          </button>
+                        ) : normalizedStatus === 'BOOKED' ? (
+                          <button disabled className="w-full py-2.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-400 cursor-not-allowed">
                             Booked
                           </button>
-                          <Link
-                            to="/login"
-                            className="flex-1 block text-center py-2.5 rounded-xl text-xs font-semibold bg-accent-orange text-white hover:bg-accent-orange/90 transition-colors"
-                          >
-                            Get in Line
-                          </Link>
-                        </div>
-                      ) : (
-                        <button disabled className="w-full py-2.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-400 cursor-not-allowed">
-                          Under Maintenance
-                        </button>
-                      )}
+                        ) : (
+                          <button disabled className="w-full py-2.5 rounded-xl text-xs font-semibold bg-gray-100 text-gray-400 cursor-not-allowed">
+                            Under Maintenance
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </>
         )}
       </div>
+
+      {bookingTarget && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={closeBookingModal}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="px-6 pt-6 pb-4 border-b border-light-border">
+              <h2 className="text-lg font-bold text-primary">Reserve Resource</h2>
+              <p className="text-sm text-primary/50 mt-1">{bookingTarget.name} ({bookingTarget.resourceCode})</p>
+            </div>
+            <div className="px-6 py-4 space-y-3">
+              <input type="date" value={bookingForm.date} onChange={(e) => setBookingForm((p) => ({ ...p, date: e.target.value }))} className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm" />
+              <div className="grid grid-cols-2 gap-3">
+                <input type="time" value={bookingForm.startTime} onChange={(e) => setBookingForm((p) => ({ ...p, startTime: e.target.value }))} className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm" />
+                <input type="time" value={bookingForm.endTime} onChange={(e) => setBookingForm((p) => ({ ...p, endTime: e.target.value }))} className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm" />
+              </div>
+              <input
+                type="number"
+                min={1}
+                max={bookingTarget.capacity || 1000}
+                value={bookingForm.participants}
+                onChange={(e) => setBookingForm((p) => ({ ...p, participants: e.target.value }))}
+                placeholder="Participants"
+                className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm"
+              />
+              <textarea
+                rows={3}
+                value={bookingForm.purpose}
+                onChange={(e) => setBookingForm((p) => ({ ...p, purpose: e.target.value }))}
+                placeholder="Purpose of reservation"
+                className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm resize-none"
+              />
+            </div>
+            <div className="px-6 pb-6 flex gap-2">
+              <button onClick={closeBookingModal} disabled={isSubmittingBooking} className="flex-1 px-4 py-2.5 rounded-xl text-sm font-medium border border-light-border text-primary/70">
+                Cancel
+              </button>
+              <button onClick={submitBooking} disabled={isSubmittingBooking} className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold bg-primary text-white hover:bg-primary/90 disabled:opacity-60">
+                {isSubmittingBooking ? 'Submitting...' : 'Submit Booking'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

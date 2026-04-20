@@ -35,6 +35,7 @@ export default function StudentApplications() {
   const [rejectReason, setRejectReason] = useState('')
   const [customReason, setCustomReason] = useState('')
   const [emailSent, setEmailSent] = useState(false)
+  const [emailMessage, setEmailMessage] = useState('')
   const [isApproving, setIsApproving] = useState(false)
 
   const fetchApplications = async () => {
@@ -74,13 +75,13 @@ export default function StudentApplications() {
     return matchSearch && matchStatus
   })
 
-  const updateStatus = async (id, newStatus) => {
+  const updateStatus = async (id, newStatus, reason = '') => {
     try {
       const res = await apiFetch(
         `/api/admin/applications/${id}/status`,
         {
           method: 'PATCH',
-          body: JSON.stringify({ status: newStatus.toUpperCase() }),
+          body: JSON.stringify({ status: newStatus.toUpperCase(), reason }),
         },
         token
       )
@@ -90,12 +91,33 @@ export default function StudentApplications() {
         throw new Error(err || 'Failed to update application status')
       }
 
-      setStudents((prev) => prev.map((s) => (s.id === id ? { ...s, status: newStatus } : s)))
-      toast.success(`Application ${newStatus.toLowerCase()} successfully`)
-      return true
+      const data = await res.json()
+      const updatedUser = data?.user
+
+      setStudents((prev) =>
+        prev.map((s) => {
+          if (s.id !== id) return s
+          if (!updatedUser) return { ...s, status: newStatus }
+          return {
+            ...s,
+            ...updatedUser,
+            status: toStatusLabel(updatedUser.applicationStatus),
+          }
+        })
+      )
+
+      const sent = Boolean(data?.emailSent)
+      const message = data?.emailMessage || ''
+      if ((newStatus === 'Approved' || newStatus === 'Rejected') && sent) {
+        toast.success(`Application ${newStatus.toLowerCase()} and email sent`)
+      } else {
+        toast.success(`Application ${newStatus.toLowerCase()} successfully`)
+      }
+
+      return { ok: true, emailSent: sent, emailMessage: message }
     } catch (err) {
       toast.error(`Failed to update application: ${err.message}`)
-      return false
+      return { ok: false, emailSent: false, emailMessage: '' }
     }
   }
 
@@ -104,6 +126,7 @@ export default function StudentApplications() {
     setRejectReason('')
     setCustomReason('')
     setEmailSent(false)
+    setEmailMessage('')
   }
 
   const openApproveModal = (student) => {
@@ -118,9 +141,9 @@ export default function StudentApplications() {
   const confirmApprove = async () => {
     if (!approveTarget) return
     setIsApproving(true)
-    const ok = await updateStatus(approveTarget.id, 'Approved')
+    const result = await updateStatus(approveTarget.id, 'Approved')
     setIsApproving(false)
-    if (ok) {
+    if (result.ok) {
       setApproveTarget(null)
     }
   }
@@ -128,10 +151,11 @@ export default function StudentApplications() {
   const confirmReject = () => {
     const reason = rejectReason === 'custom' ? customReason : rejectReason
     if (!reason.trim()) return
-    updateStatus(rejectTarget.id, 'Rejected').then((ok) => {
-      if (!ok) return
+    updateStatus(rejectTarget.id, 'Rejected', reason).then((result) => {
+      if (!result.ok) return
       setStudents((prev) => prev.map((s) => (s.id === rejectTarget.id ? { ...s, rejectionReason: reason } : s)))
-      setEmailSent(true)
+      setEmailSent(result.emailSent)
+      setEmailMessage(result.emailMessage)
     })
   }
 
@@ -140,6 +164,7 @@ export default function StudentApplications() {
     setRejectReason('')
     setCustomReason('')
     setEmailSent(false)
+    setEmailMessage('')
   }
 
   const pendingCount = students.filter((s) => s.status === 'Pending').length
@@ -422,13 +447,15 @@ export default function StudentApplications() {
                 </div>
               </>
             ) : (
-              /* Email Sent Confirmation */
+              /* Rejection Confirmation */
               <div className="px-6 py-8 text-center">
                 <div className="w-14 h-14 rounded-full bg-green-50 flex items-center justify-center mx-auto mb-4">
                   <svg className="w-7 h-7 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
                 </div>
                 <h3 className="text-lg font-bold text-gray-900">Application Rejected</h3>
-                <p className="text-sm text-gray-500 mt-1 mb-4">The student has been notified via email</p>
+                <p className="text-sm text-gray-500 mt-1 mb-4">
+                  {emailSent ? 'The student has been notified via email' : 'Application was rejected, but email could not be delivered'}
+                </p>
 
                 <div className="bg-gray-50 rounded-xl p-4 text-left mb-4">
                   <div className="flex items-center gap-2 mb-3">
@@ -438,6 +465,7 @@ export default function StudentApplications() {
                   <p className="text-sm text-gray-700"><span className="font-medium">To:</span> {rejectTarget.studentEmail}</p>
                   <p className="text-sm text-gray-700 mt-1"><span className="font-medium">Subject:</span> Application Status Update — Action Required</p>
                   <p className="text-sm text-gray-500 mt-2"><span className="font-medium text-gray-700">Reason:</span> {rejectReason === 'custom' ? customReason : rejectReason}</p>
+                  {emailMessage && <p className="text-xs text-gray-500 mt-2">{emailMessage}</p>}
                 </div>
 
                 <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-left mb-5">
