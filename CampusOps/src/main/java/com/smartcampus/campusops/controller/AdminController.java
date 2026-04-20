@@ -2,6 +2,7 @@ package com.smartcampus.campusops.controller;
 
 import com.smartcampus.campusops.model.User;
 import com.smartcampus.campusops.repository.UserRepository;
+import com.smartcampus.campusops.service.ApprovalEmailService;
 import com.smartcampus.campusops.service.UserService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,10 +19,16 @@ public class AdminController {
 
     private final UserService userService;
     private final UserRepository userRepository;
+    private final ApprovalEmailService approvalEmailService;
 
-    public AdminController(UserService userService, UserRepository userRepository) {
+    public AdminController(
+            UserService userService,
+            UserRepository userRepository,
+            ApprovalEmailService approvalEmailService
+    ) {
         this.userService = userService;
         this.userRepository = userRepository;
+        this.approvalEmailService = approvalEmailService;
     }
 
     @GetMapping("/applications")
@@ -63,7 +70,18 @@ public class AdminController {
             existing.setAccountStatus("PENDING");
         }
 
-        return ResponseEntity.ok(userService.save(existing));
+        User savedUser = userService.save(existing);
+
+        boolean shouldSendEmail = "APPROVED".equals(status) || "REJECTED".equals(status);
+        ApprovalEmailService.EmailResult emailResult = shouldSendEmail
+                ? approvalEmailService.sendApplicationStatusEmail(savedUser, status, request.reason())
+                : new ApprovalEmailService.EmailResult(false, "No email sent for this status.");
+
+        return ResponseEntity.ok(Map.of(
+                "user", savedUser,
+                "emailSent", emailResult.sent(),
+                "emailMessage", emailResult.message() == null ? "" : emailResult.message()
+        ));
     }
 
     @GetMapping("/users")
@@ -171,6 +189,6 @@ public class AdminController {
     }
 
     public record RoleUpdateRequest(String role) {}
-    public record ApplicationStatusRequest(String status) {}
+    public record ApplicationStatusRequest(String status, String reason) {}
     public record AccountStatusRequest(String status) {}
 }
