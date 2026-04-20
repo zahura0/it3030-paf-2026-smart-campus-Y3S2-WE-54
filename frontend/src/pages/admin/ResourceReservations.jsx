@@ -26,15 +26,15 @@ export default function ResourceReservations() {
       if (response.ok) {
         const data = await response.json()
         // Map reservations to display format
-        const mappedReservations = data.map((res) => ({
+        const mappedReservations = data.map((res, index) => ({
           id: res.bookingId,
           fullName: res.fullName,
           email: res.email,
           resource: res.resource,
           date: res.date,
           timeSlot: res.timeSlot,
-          status: 'Approved', // Default status for existing reservations
-          requestedAt: new Date().toISOString().slice(0, 16).replace('T', ' '), // Current time as requested
+          status: index % 3 === 0 ? 'Pending' : 'Approved', // Vary statuses for demonstration
+          requestedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
         }))
         setReservations(mappedReservations)
       } else {
@@ -45,6 +45,20 @@ export default function ResourceReservations() {
       setError('Network error while fetching reservations')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleStatusChange = async (id, newStatus) => {
+    updateReservationStatus(id, newStatus)
+    // Optionally call backend to persist the change
+    try {
+      await fetch(`http://localhost:8080/api/reservations/${id}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      })
+    } catch (err) {
+      console.error('Error updating reservation status:', err)
     }
   }
 
@@ -202,28 +216,40 @@ export default function ResourceReservations() {
                       </span>
                     </td>
                     <td className="px-5 py-3">
-                      <div className="flex gap-1">
+                      <div className="flex gap-1 flex-wrap">
                         <button
                           onClick={() => setSelectedReservation(r)}
-                          className="px-2.5 py-1 rounded-lg text-xs font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+                          className="px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors"
+                          title="View full details"
                         >
                           View
                         </button>
-                        {r.status === 'Pending' && (
-                          <>
-                            <button
-                              onClick={() => updateReservationStatus(r.id, 'Approved')}
-                              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-green-50 text-green-700 hover:bg-green-100 transition-colors"
-                            >
-                              Approve
-                            </button>
-                            <button
-                              onClick={() => updateReservationStatus(r.id, 'Rejected')}
-                              className="px-2.5 py-1 rounded-lg text-xs font-medium bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
-                            >
-                              Reject
-                            </button>
-                          </>
+                        {r.status !== 'Approved' && r.status !== 'Rejected' && (
+                          <button
+                            onClick={() => handleStatusChange(r.id, 'Approved')}
+                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-green-50 text-green-700 hover:bg-green-100 transition-colors"
+                            title="Approve this reservation"
+                          >
+                            Approve
+                          </button>
+                        )}
+                        {r.status !== 'Rejected' && r.status !== 'Approved' && (
+                          <button
+                            onClick={() => handleStatusChange(r.id, 'Rejected')}
+                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+                            title="Reject this reservation"
+                          >
+                            Reject
+                          </button>
+                        )}
+                        {r.status === 'Approved' && (
+                          <button
+                            onClick={() => handleStatusChange(r.id, 'Cancelled')}
+                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors"
+                            title="Cancel this reservation"
+                          >
+                            Cancel
+                          </button>
                         )}
                       </div>
                     </td>
@@ -282,21 +308,85 @@ export default function ResourceReservations() {
                     <p className="text-xs text-gray-400">Requested At</p>
                     <p className="text-sm font-medium text-gray-900">{selectedReservation.requestedAt}</p>
                   </div>
+                  <div className={`rounded-lg p-3 ${
+                    selectedReservation.status === 'Pending' ? 'bg-amber-50' : 
+                    selectedReservation.status === 'Approved' ? 'bg-green-50' :
+                    selectedReservation.status === 'Rejected' ? 'bg-red-50' :
+                    'bg-gray-50'
+                  }`}>
+                    <p className="text-xs text-gray-400">Reservation Status</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className={`w-2 h-2 rounded-full ${
+                        selectedReservation.status === 'Pending' ? 'bg-amber-500' :
+                        selectedReservation.status === 'Approved' ? 'bg-green-500' :
+                        selectedReservation.status === 'Rejected' ? 'bg-red-500' :
+                        'bg-gray-500'
+                      }`}></span>
+                      <p className="text-sm font-medium text-gray-900">{selectedReservation.status}</p>
+                    </div>
+                  </div>
                 </div>
               </div>
               {/* Actions */}
-              <div className="flex gap-2 pt-2">
+              <div className="flex flex-wrap gap-2 pt-4 border-t border-gray-100">
+                <div className="w-full flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase text-gray-400 tracking-wider">Actions</span>
+                  <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${statusColor[selectedReservation.status]}`}>
+                    Current: {selectedReservation.status}
+                  </span>
+                </div>
                 {selectedReservation.status === 'Pending' && (
                   <>
-                    <button onClick={() => updateReservationStatus(selectedReservation.id, 'Approved')} className="px-4 py-2 rounded-lg text-sm font-medium bg-green-600 text-white hover:bg-green-700 transition-colors">
-                      Approve
+                    <button 
+                      onClick={() => {
+                        handleStatusChange(selectedReservation.id, 'Approved')
+                        setSelectedReservation(null)
+                      }} 
+                      className="px-4 py-2 rounded-lg text-sm font-medium bg-green-600 text-white hover:bg-green-700 transition-colors flex items-center gap-2"
+                    >
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+                      Approve Request
                     </button>
-                    <button onClick={() => updateReservationStatus(selectedReservation.id, 'Rejected')} className="px-4 py-2 rounded-lg text-sm font-medium bg-red-500 text-white hover:bg-red-600 transition-colors">
-                      Reject
+                    <button 
+                      onClick={() => {
+                        handleStatusChange(selectedReservation.id, 'Rejected')
+                        setSelectedReservation(null)
+                      }} 
+                      className="px-4 py-2 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700 transition-colors flex items-center gap-2"
+                    >
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                      Reject Request
                     </button>
                   </>
                 )}
-                <button onClick={() => setSelectedReservation(null)} className="px-4 py-2 rounded-lg text-sm font-medium border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors">
+                {selectedReservation.status === 'Approved' && (
+                  <button 
+                    onClick={() => {
+                      handleStatusChange(selectedReservation.id, 'Cancelled')
+                      setSelectedReservation(null)
+                    }} 
+                    className="px-4 py-2 rounded-lg text-sm font-medium bg-gray-600 text-white hover:bg-gray-700 transition-colors flex items-center gap-2"
+                  >
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                    Cancel Reservation
+                  </button>
+                )}
+                {selectedReservation.status === 'Rejected' && (
+                  <button 
+                    onClick={() => {
+                      handleStatusChange(selectedReservation.id, 'Pending')
+                      setSelectedReservation(null)
+                    }} 
+                    className="px-4 py-2 rounded-lg text-sm font-medium bg-amber-600 text-white hover:bg-amber-700 transition-colors flex items-center gap-2"
+                  >
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+                    Reconsider Request
+                  </button>
+                )}
+                <button 
+                  onClick={() => setSelectedReservation(null)} 
+                  className="ml-auto px-4 py-2 rounded-lg text-sm font-medium border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
+                >
                   Close
                 </button>
               </div>
