@@ -10,6 +10,7 @@ const sampleFacilities = [
 ]
 
 const API_BASE_URL = 'http://localhost:8080/api/resources'
+const FACILITIES_API_BASE_URL = 'http://localhost:8080/api/facilities'
 
 const resourceTypeOptions = ['ROOM', 'LAB', 'EQUIPMENT', 'LECTURE_HALL']
 const resourceStatusOptions = ['AVAILABLE', 'IN_USE', 'MAINTENANCE']
@@ -49,6 +50,13 @@ const facilityTypeColor = {
   Library: 'bg-purple-50 text-purple-700',
 }
 
+const facilityStatusOptions = ['OPERATIONAL', 'PARTIAL_MAINTENANCE', 'UNDER_MAINTENANCE']
+const operationalOptions = [
+  { value: 'true', label: 'Operational' },
+  { value: 'false', label: 'Not Operational' },
+]
+const amenityOptions = ['WI_FI', 'CCTV', 'AIR_CONDITIONING', 'ELEVATOR']
+
 export default function ManageResources() {
   const [activeTab, setActiveTab] = useState('resources')
   const [search, setSearch] = useState('')
@@ -63,6 +71,27 @@ export default function ManageResources() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isDeletingResourceId, setIsDeletingResourceId] = useState(null)
   const [formErrors, setFormErrors] = useState({})
+  const [facilities, setFacilities] = useState([])
+  const [isLoadingFacilities, setIsLoadingFacilities] = useState(false)
+  const [facilityError, setFacilityError] = useState('')
+  const [isAddFacilityModalOpen, setIsAddFacilityModalOpen] = useState(false)
+  const [isEditFacilityMode, setIsEditFacilityMode] = useState(false)
+  const [editingFacilityDbId, setEditingFacilityDbId] = useState(null)
+  const [isSubmittingFacility, setIsSubmittingFacility] = useState(false)
+  const [isDeletingFacilityId, setIsDeletingFacilityId] = useState(null)
+  const [facilityFormErrors, setFacilityFormErrors] = useState({})
+  const [facilityFormData, setFacilityFormData] = useState({
+    building: '',
+    floor: '',
+    type: '',
+    location: '',
+    floors: '',
+    totalResources: '',
+    status: '',
+    operational: '',
+    amenities: [],
+    resourcesInFacility: '',
+  })
   const [formData, setFormData] = useState({
     resourceId: '',
     resource: '',
@@ -97,6 +126,17 @@ export default function ManageResources() {
 
   const formatStatus = (status) => toLabel(status, normalizeStatus)
 
+  const formatFacilityStatus = (status) => toLabel(status, normalizeStatus)
+
+  const formatAmenity = (amenity) => toLabel(amenity, (value) => value)
+
+  const formatFacilityCode = (facility) => {
+    if (typeof facility?.id === 'number') {
+      return `FAC-${String(facility.id).padStart(3, '0')}`
+    }
+    return facility?.id || 'FAC-000'
+  }
+
   const loadResources = async () => {
     setIsLoadingResources(true)
     setResourceError('')
@@ -114,9 +154,243 @@ export default function ManageResources() {
     }
   }
 
+  const loadFacilities = async () => {
+    setIsLoadingFacilities(true)
+    setFacilityError('')
+    try {
+      const response = await fetch(FACILITIES_API_BASE_URL)
+      if (!response.ok) {
+        throw new Error('Failed to load facilities')
+      }
+      const data = await response.json()
+      setFacilities(Array.isArray(data) ? data : [])
+    } catch (error) {
+      setFacilityError(error.message || 'Unable to load facilities right now')
+      setFacilities([])
+    } finally {
+      setIsLoadingFacilities(false)
+    }
+  }
+
   useEffect(() => {
     loadResources()
+    loadFacilities()
   }, [])
+
+  const onFacilityFormFieldChange = (field, value) => {
+    setFacilityFormData((prev) => ({ ...prev, [field]: value }))
+    setFacilityFormErrors((prev) => ({ ...prev, [field]: undefined, message: undefined }))
+  }
+
+  const toggleAmenity = (amenity) => {
+    setFacilityFormData((prev) => {
+      const exists = prev.amenities.includes(amenity)
+      return {
+        ...prev,
+        amenities: exists ? prev.amenities.filter((item) => item !== amenity) : [...prev.amenities, amenity],
+      }
+    })
+    setFacilityFormErrors((prev) => ({ ...prev, amenities: undefined, message: undefined }))
+  }
+
+  const resetFacilityForm = () => {
+    setFacilityFormData({
+      building: '',
+      floor: '',
+      type: '',
+      location: '',
+      floors: '',
+      totalResources: '',
+      status: '',
+      operational: '',
+      amenities: [],
+      resourcesInFacility: '',
+    })
+    setFacilityFormErrors({})
+  }
+
+  const openAddFacilityModal = () => {
+    resetFacilityForm()
+    setIsEditFacilityMode(false)
+    setEditingFacilityDbId(null)
+    setIsAddFacilityModalOpen(true)
+  }
+
+  const openEditFacilityModal = (facility) => {
+    if (!facility || typeof facility.id !== 'number') {
+      setFacilityError('Cannot edit this facility because its database ID is missing')
+      return
+    }
+
+    setIsEditFacilityMode(true)
+    setEditingFacilityDbId(facility.id)
+    setFacilityFormData({
+      building: facility.building || '',
+      floor: facility.floor != null ? String(facility.floor) : '',
+      type: facility.type || '',
+      location: facility.location || '',
+      floors: facility.floors != null ? String(facility.floors) : '',
+      totalResources: facility.totalResources != null ? String(facility.totalResources) : '',
+      status: normalizeStatus(facility.status),
+      operational: facility.operational == null ? '' : String(Boolean(facility.operational)),
+      amenities: Array.isArray(facility.amenities) ? facility.amenities : [],
+      resourcesInFacility: facility.resourcesInFacility || '',
+    })
+    setFacilityFormErrors({})
+    setIsAddFacilityModalOpen(true)
+  }
+
+  const closeAddFacilityModal = () => {
+    if (!isSubmittingFacility) {
+      setIsAddFacilityModalOpen(false)
+      setIsEditFacilityMode(false)
+      setEditingFacilityDbId(null)
+    }
+  }
+
+  const validateFacilityForm = () => {
+    const errors = {}
+
+    if (facilityFormData.building.trim().length < 2 || facilityFormData.building.trim().length > 100) {
+      errors.building = 'Building must be between 2 and 100 characters'
+    }
+
+    if (!/^\d{1,2}$/.test(facilityFormData.floor) || Number(facilityFormData.floor) < 1 || Number(facilityFormData.floor) > 50) {
+      errors.floor = 'Floor must be between 1 and 50'
+    }
+
+    if (facilityFormData.type.trim().length < 2 || facilityFormData.type.trim().length > 50) {
+      errors.type = 'Type must be between 2 and 50 characters'
+    }
+
+    if (facilityFormData.location.trim().length < 2 || facilityFormData.location.trim().length > 150) {
+      errors.location = 'Location must be between 2 and 150 characters'
+    }
+
+    if (!/^\d{1,3}$/.test(facilityFormData.floors) || Number(facilityFormData.floors) < 1 || Number(facilityFormData.floors) > 100) {
+      errors.floors = 'Floors must be between 1 and 100'
+    }
+
+    if (!/^\d{1,5}$/.test(facilityFormData.totalResources) || Number(facilityFormData.totalResources) < 0 || Number(facilityFormData.totalResources) > 10000) {
+      errors.totalResources = 'Total Resources must be between 0 and 10000'
+    }
+
+    if (!facilityStatusOptions.includes(facilityFormData.status)) {
+      errors.status = 'Status is required'
+    }
+
+    if (!['true', 'false'].includes(facilityFormData.operational)) {
+      errors.operational = 'Operational state is required'
+    }
+
+    if (facilityFormData.amenities.length === 0) {
+      errors.amenities = 'Select at least one amenity'
+    }
+
+    if (facilityFormData.resourcesInFacility.trim().length < 2 || facilityFormData.resourcesInFacility.trim().length > 1500) {
+      errors.resourcesInFacility = 'Resources in this Facility must be between 2 and 1500 characters'
+    }
+
+    return errors
+  }
+
+  const handleSaveFacility = async (e) => {
+    e.preventDefault()
+
+    const clientErrors = validateFacilityForm()
+    if (Object.keys(clientErrors).length > 0) {
+      setFacilityFormErrors(clientErrors)
+      return
+    }
+
+    setIsSubmittingFacility(true)
+    setFacilityFormErrors({})
+
+    try {
+      const payload = {
+        building: facilityFormData.building.trim(),
+        floor: Number(facilityFormData.floor),
+        type: facilityFormData.type.trim(),
+        location: facilityFormData.location.trim(),
+        floors: Number(facilityFormData.floors),
+        totalResources: Number(facilityFormData.totalResources),
+        status: normalizeStatus(facilityFormData.status),
+        operational: facilityFormData.operational === 'true',
+        amenities: facilityFormData.amenities,
+        resourcesInFacility: facilityFormData.resourcesInFacility.trim(),
+      }
+
+      const isUpdateRequest = isEditFacilityMode && editingFacilityDbId != null
+      const requestUrl = isUpdateRequest ? `${FACILITIES_API_BASE_URL}/${editingFacilityDbId}` : FACILITIES_API_BASE_URL
+      const requestMethod = isUpdateRequest ? 'PUT' : 'POST'
+
+      const response = await fetch(requestUrl, {
+        method: requestMethod,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+
+      const data = await response.json().catch(() => ({}))
+
+      if (!response.ok) {
+        const serverErrors = data?.errors || {}
+        setFacilityFormErrors({
+          ...serverErrors,
+          message: data?.message || (isUpdateRequest ? 'Failed to update facility' : 'Failed to create facility'),
+        })
+        return
+      }
+
+      if (isUpdateRequest) {
+        setFacilities((prev) => prev.map((item) => (item.id === data.id ? data : item)))
+      } else {
+        setFacilities((prev) => [...prev, data])
+      }
+      setIsAddFacilityModalOpen(false)
+      setIsEditFacilityMode(false)
+      setEditingFacilityDbId(null)
+      resetFacilityForm()
+    } catch {
+      setFacilityFormErrors({ message: isEditFacilityMode ? 'Network error while updating facility' : 'Network error while creating facility' })
+    } finally {
+      setIsSubmittingFacility(false)
+    }
+  }
+
+  const handleDeleteFacility = async (facility) => {
+    if (!facility || typeof facility.id !== 'number') {
+      setFacilityError('Cannot delete this facility because its database ID is missing')
+      return
+    }
+
+    const confirmed = window.confirm(`Delete facility ${facility.building || formatFacilityCode(facility)}?`)
+    if (!confirmed) {
+      return
+    }
+
+    setIsDeletingFacilityId(facility.id)
+    setFacilityError('')
+
+    try {
+      const response = await fetch(`${FACILITIES_API_BASE_URL}/${facility.id}`, {
+        method: 'DELETE',
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}))
+        throw new Error(errorData?.message || 'Failed to delete facility')
+      }
+
+      setFacilities((prev) => prev.filter((item) => item.id !== facility.id))
+      if (selectedFacility?.id === facility.id) {
+        setSelectedFacility(null)
+      }
+    } catch (error) {
+      setFacilityError(error.message || 'Unable to delete facility')
+    } finally {
+      setIsDeletingFacilityId(null)
+    }
+  }
 
   const validateForm = () => {
     const errors = {}
@@ -325,9 +599,14 @@ export default function ManageResources() {
     return matchSearch && matchType
   }), [resources, search, filterType])
 
-  const filteredFacilities = sampleFacilities.filter((f) => {
+  const facilitiesData = facilities
+
+  const filteredFacilities = facilitiesData.filter((f) => {
     const q = search.toLowerCase()
-    return f.name.toLowerCase().includes(q) || f.id.toLowerCase().includes(q) || f.location.toLowerCase().includes(q)
+    const building = String(f.building || f.name || '').toLowerCase()
+    const code = String(formatFacilityCode(f)).toLowerCase()
+    const location = String(f.location || '').toLowerCase()
+    return building.includes(q) || code.includes(q) || location.includes(q)
   })
 
   const availableCount = resources.filter((r) => formatStatus(r.status) === 'Available').length
@@ -343,7 +622,7 @@ export default function ManageResources() {
           <p className="text-sm text-primary/50 mt-1">Manage campus facilities catalogue and resource inventory</p>
         </div>
         <button
-          onClick={activeTab === 'resources' ? openAddResourceModal : undefined}
+          onClick={activeTab === 'resources' ? openAddResourceModal : openAddFacilityModal}
           className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors shadow-md shadow-primary/20"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
@@ -363,7 +642,7 @@ export default function ManageResources() {
           onClick={() => { setActiveTab('facilities'); setSearch(''); setFilterType('All') }}
           className={`px-5 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'facilities' ? 'bg-primary text-white shadow-sm' : 'text-primary/60 hover:text-primary'}`}
         >
-          Facilities ({sampleFacilities.length})
+          Facilities ({facilitiesData.length})
         </button>
       </div>
 
@@ -523,15 +802,15 @@ export default function ManageResources() {
               <div className="h-36 bg-linear-to-br from-primary/5 to-accent-orange/5 flex items-center justify-center relative">
                 <svg className="w-12 h-12 text-primary/15" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 7.5h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Z" /></svg>
                 <div className="absolute top-3 left-3 flex gap-2">
-                  <span className={`text-xs font-medium px-2.5 py-1 rounded-lg ${facilityTypeColor[f.type]}`}>{f.type}</span>
-                  <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${statusColor[f.status]}`}>{f.status}</span>
+                  <span className={`text-xs font-medium px-2.5 py-1 rounded-lg ${facilityTypeColor[f.type] || 'bg-slate-50 text-slate-700'}`}>{f.type}</span>
+                  <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${statusColor[formatFacilityStatus(f.status)] || 'bg-slate-50 text-slate-700 border-slate-200'}`}>{formatFacilityStatus(f.status)}</span>
                 </div>
-                <span className="absolute top-3 right-3 font-mono text-xs text-primary/30 bg-white/80 px-2 py-0.5 rounded">{f.id}</span>
+                <span className="absolute top-3 right-3 font-mono text-xs text-primary/30 bg-white/80 px-2 py-0.5 rounded">{formatFacilityCode(f)}</span>
               </div>
               {/* Facility Info */}
               <div className="p-5 space-y-3">
                 <div>
-                  <h3 className="text-base font-bold text-primary">{f.name}</h3>
+                  <h3 className="text-base font-bold text-primary">{f.building || f.name}</h3>
                   <p className="text-xs text-primary/50 mt-0.5">{f.location}</p>
                 </div>
                 <div className="flex gap-4 text-sm">
@@ -541,12 +820,12 @@ export default function ManageResources() {
                   </div>
                   <div>
                     <span className="text-primary/40 text-xs">Resources</span>
-                    <p className="font-semibold text-primary">{f.resources}</p>
+                    <p className="font-semibold text-primary">{f.totalResources || f.resources}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {f.amenities.map((a) => (
-                    <span key={a} className="text-[11px] px-2 py-0.5 bg-gray-50 text-gray-600 rounded-md border border-gray-100">{a}</span>
+                  {(f.amenities || []).map((a) => (
+                    <span key={a} className="text-[11px] px-2 py-0.5 bg-gray-50 text-gray-600 rounded-md border border-gray-100">{formatAmenity(a)}</span>
                   ))}
                 </div>
                 <div className="flex gap-2 pt-1">
@@ -556,16 +835,37 @@ export default function ManageResources() {
                   >
                     View Details
                   </button>
-                  <button className="px-3 py-1.5 rounded-lg text-xs font-medium border border-light-border text-primary/60 hover:bg-primary/5 transition-colors">
+                  <button
+                    onClick={() => openEditFacilityModal(f)}
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium border border-light-border text-primary/60 hover:bg-primary/5 transition-colors"
+                  >
                     Edit
+                  </button>
+                  <button
+                    onClick={() => handleDeleteFacility(f)}
+                    disabled={isDeletingFacilityId === f.id}
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium border border-red-200 text-red-500 hover:bg-red-50 transition-colors disabled:opacity-60"
+                  >
+                    {isDeletingFacilityId === f.id ? 'Deleting...' : 'Delete'}
                   </button>
                 </div>
               </div>
             </div>
           ))}
-          {filteredFacilities.length === 0 && (
+          {filteredFacilities.length === 0 && !isLoadingFacilities && !facilityError && (
             <div className="col-span-2 py-12 text-center">
               <p className="text-sm text-primary/40">No facilities found</p>
+            </div>
+          )}
+          {isLoadingFacilities && (
+            <div className="col-span-2 py-12 text-center">
+              <p className="text-sm text-primary/40">Loading facilities...</p>
+            </div>
+          )}
+          {facilityError && !isLoadingFacilities && (
+            <div className="col-span-2 py-12 text-center space-y-2">
+              <p className="text-sm text-red-500">{facilityError}</p>
+              <button onClick={loadFacilities} className="text-xs px-3 py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-colors">Retry</button>
             </div>
           )}
         </div>
@@ -577,12 +877,27 @@ export default function ManageResources() {
           <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
               <div>
-                <h2 className="text-lg font-bold text-primary">{selectedFacility.name}</h2>
-                <span className="font-mono text-xs text-primary/40">{selectedFacility.id}</span>
+                <h2 className="text-lg font-bold text-primary">{selectedFacility.building || selectedFacility.name} - Floor {selectedFacility.floor || '-'}</h2>
+                <span className="font-mono text-xs text-primary/40">{formatFacilityCode(selectedFacility)}</span>
               </div>
-              <button onClick={() => setSelectedFacility(null)} className="text-gray-400 hover:text-gray-600">
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => openEditFacilityModal(selectedFacility)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-light-border text-primary/60 hover:bg-primary/5 transition-colors"
+                >
+                  Edit
+                </button>
+                <button
+                  onClick={() => handleDeleteFacility(selectedFacility)}
+                  disabled={isDeletingFacilityId === selectedFacility.id}
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-red-200 text-red-500 hover:bg-red-50 transition-colors disabled:opacity-60"
+                >
+                  {isDeletingFacilityId === selectedFacility.id ? 'Deleting...' : 'Delete'}
+                </button>
+                <button onClick={() => setSelectedFacility(null)} className="text-gray-400 hover:text-gray-600">
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                </button>
+              </div>
             </div>
             <div className="px-6 py-5 space-y-4">
               <div className="grid grid-cols-2 gap-3">
@@ -595,23 +910,31 @@ export default function ManageResources() {
                   <p className="text-sm font-medium text-gray-900">{selectedFacility.location}</p>
                 </div>
                 <div className="bg-gray-50 rounded-lg p-3">
+                  <p className="text-xs text-gray-400">Floor</p>
+                  <p className="text-sm font-medium text-gray-900">{selectedFacility.floor || '-'}</p>
+                </div>
+                <div className="bg-gray-50 rounded-lg p-3">
                   <p className="text-xs text-gray-400">Floors</p>
                   <p className="text-sm font-medium text-gray-900">{selectedFacility.floors}</p>
                 </div>
                 <div className="bg-gray-50 rounded-lg p-3">
                   <p className="text-xs text-gray-400">Total Resources</p>
-                  <p className="text-sm font-medium text-gray-900">{selectedFacility.resources}</p>
+                  <p className="text-sm font-medium text-gray-900">{selectedFacility.totalResources || selectedFacility.resources}</p>
                 </div>
                 <div className="bg-gray-50 rounded-lg p-3">
                   <p className="text-xs text-gray-400">Status</p>
-                  <span className={`text-xs font-medium px-2.5 py-0.5 rounded-full border ${statusColor[selectedFacility.status]}`}>{selectedFacility.status}</span>
+                  <span className={`text-xs font-medium px-2.5 py-0.5 rounded-full border ${statusColor[formatFacilityStatus(selectedFacility.status)] || 'bg-slate-50 text-slate-700 border-slate-200'}`}>{formatFacilityStatus(selectedFacility.status)}</span>
+                </div>
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <p className="text-xs text-gray-400">Operational</p>
+                  <p className="text-sm font-medium text-gray-900">{selectedFacility.operational == null ? '-' : selectedFacility.operational ? 'Operational' : 'Not Operational'}</p>
                 </div>
               </div>
               <div>
                 <p className="text-xs text-gray-400 mb-2">Amenities</p>
                 <div className="flex flex-wrap gap-1.5">
-                  {selectedFacility.amenities.map((a) => (
-                    <span key={a} className="text-xs px-2.5 py-1 bg-primary/5 text-primary rounded-lg">{a}</span>
+                  {(selectedFacility.amenities || []).map((a) => (
+                    <span key={a} className="text-xs px-2.5 py-1 bg-primary/5 text-primary rounded-lg">{formatAmenity(a)}</span>
                   ))}
                 </div>
               </div>
@@ -620,13 +943,193 @@ export default function ManageResources() {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2">
                     <div>
-                      <span className="text-sm font-medium text-gray-800">Resource linking not configured</span>
+                      <span className="text-sm font-medium text-gray-800">{selectedFacility.resourcesInFacility || 'Resource linking not configured'}</span>
                     </div>
                     <span className="text-xs font-medium px-2 py-0.5 rounded-full border bg-gray-100 text-gray-600 border-gray-200">Info</span>
                   </div>
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {isAddFacilityModalOpen && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={closeAddFacilityModal}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+              <div>
+                <h2 className="text-lg font-bold text-primary">{isEditFacilityMode ? 'Edit Facility' : 'Add Facility'}</h2>
+                <p className="text-xs text-primary/40 mt-0.5">{facilityFormData.building || 'Building'} - Floor {facilityFormData.floor || '-'}</p>
+              </div>
+              <button onClick={closeAddFacilityModal} className="text-gray-400 hover:text-gray-600" disabled={isSubmittingFacility}>
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveFacility} className="px-6 py-5 space-y-4">
+              {facilityFormErrors.message && (
+                <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {facilityFormErrors.message}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Building</label>
+                  <input
+                    type="text"
+                    value={facilityFormData.building}
+                    onChange={(e) => onFacilityFormFieldChange('building', e.target.value)}
+                    maxLength={100}
+                    placeholder="Main Academic Building"
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${facilityFormErrors.building ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  />
+                  {facilityFormErrors.building && <p className="text-xs text-red-500 mt-1">{facilityFormErrors.building}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Floor</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={2}
+                    value={facilityFormData.floor}
+                    onChange={(e) => onFacilityFormFieldChange('floor', e.target.value.replace(/\D/g, '').slice(0, 2))}
+                    placeholder="4"
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${facilityFormErrors.floor ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  />
+                  {facilityFormErrors.floor && <p className="text-xs text-red-500 mt-1">{facilityFormErrors.floor}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Type</label>
+                  <input
+                    type="text"
+                    value={facilityFormData.type}
+                    onChange={(e) => onFacilityFormFieldChange('type', e.target.value)}
+                    maxLength={50}
+                    placeholder="Academic"
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${facilityFormErrors.type ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  />
+                  {facilityFormErrors.type && <p className="text-xs text-red-500 mt-1">{facilityFormErrors.type}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Location</label>
+                  <input
+                    type="text"
+                    value={facilityFormData.location}
+                    onChange={(e) => onFacilityFormFieldChange('location', e.target.value)}
+                    maxLength={150}
+                    placeholder="Block A, North Campus"
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${facilityFormErrors.location ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  />
+                  {facilityFormErrors.location && <p className="text-xs text-red-500 mt-1">{facilityFormErrors.location}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Floors</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={3}
+                    value={facilityFormData.floors}
+                    onChange={(e) => onFacilityFormFieldChange('floors', e.target.value.replace(/\D/g, '').slice(0, 3))}
+                    placeholder="4"
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${facilityFormErrors.floors ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  />
+                  {facilityFormErrors.floors && <p className="text-xs text-red-500 mt-1">{facilityFormErrors.floors}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Total Resources</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={5}
+                    value={facilityFormData.totalResources}
+                    onChange={(e) => onFacilityFormFieldChange('totalResources', e.target.value.replace(/\D/g, '').slice(0, 5))}
+                    placeholder="18"
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${facilityFormErrors.totalResources ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  />
+                  {facilityFormErrors.totalResources && <p className="text-xs text-red-500 mt-1">{facilityFormErrors.totalResources}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Status</label>
+                  <select
+                    value={facilityFormData.status}
+                    onChange={(e) => onFacilityFormFieldChange('status', e.target.value)}
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary focus:outline-none transition-colors ${facilityFormErrors.status ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  >
+                    <option value="">Select status</option>
+                    {facilityStatusOptions.map((status) => (
+                      <option key={status} value={status}>{formatFacilityStatus(status)}</option>
+                    ))}
+                  </select>
+                  {facilityFormErrors.status && <p className="text-xs text-red-500 mt-1">{facilityFormErrors.status}</p>}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Operational</label>
+                  <select
+                    value={facilityFormData.operational}
+                    onChange={(e) => onFacilityFormFieldChange('operational', e.target.value)}
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary focus:outline-none transition-colors ${facilityFormErrors.operational ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  >
+                    <option value="">Select state</option>
+                    {operationalOptions.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                  {facilityFormErrors.operational && <p className="text-xs text-red-500 mt-1">{facilityFormErrors.operational}</p>}
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Amenities (Wi-Fi, CCTV, Air Conditioning, Elevator)</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {amenityOptions.map((amenity) => (
+                      <label key={amenity} className="inline-flex items-center gap-2 rounded-lg border border-light-border px-3 py-2 text-sm text-primary/70">
+                        <input
+                          type="checkbox"
+                          checked={facilityFormData.amenities.includes(amenity)}
+                          onChange={() => toggleAmenity(amenity)}
+                          className="rounded border-light-border"
+                        />
+                        {formatAmenity(amenity)}
+                      </label>
+                    ))}
+                  </div>
+                  {facilityFormErrors.amenities && <p className="text-xs text-red-500 mt-1">{facilityFormErrors.amenities}</p>}
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Resources in this Facility</label>
+                  <textarea
+                    value={facilityFormData.resourcesInFacility}
+                    onChange={(e) => onFacilityFormFieldChange('resourcesInFacility', e.target.value)}
+                    maxLength={1500}
+                    rows={4}
+                    placeholder="Lecture Hall A, Lab 1, Lab 2, Server Room"
+                    className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${facilityFormErrors.resourcesInFacility ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
+                  />
+                  {facilityFormErrors.resourcesInFacility && <p className="text-xs text-red-500 mt-1">{facilityFormErrors.resourcesInFacility}</p>}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button type="button" onClick={closeAddFacilityModal} disabled={isSubmittingFacility} className="px-4 py-2 rounded-lg text-sm font-medium border border-light-border text-primary/60 hover:bg-primary/5 transition-colors disabled:opacity-50">
+                  Cancel
+                </button>
+                <button type="submit" disabled={isSubmittingFacility} className="px-4 py-2 rounded-lg text-sm font-semibold bg-primary text-white hover:bg-primary/90 transition-colors disabled:opacity-50">
+                  {isSubmittingFacility ? 'Saving...' : isEditFacilityMode ? 'Update Facility' : 'Save Facility'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
