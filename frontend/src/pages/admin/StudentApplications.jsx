@@ -109,8 +109,15 @@ export default function StudentApplications() {
 
       const sent = Boolean(data?.emailSent)
       const message = data?.emailMessage || ''
-      if ((newStatus === 'Approved' || newStatus === 'Rejected') && sent) {
-        toast.success(`Application ${newStatus.toLowerCase()} and email sent`)
+      if (newStatus === 'Approved' || newStatus === 'Rejected') {
+        if (sent) {
+          toast.success(message || `Application ${newStatus.toLowerCase()} and email submitted`)
+        } else {
+          toast((message || `Application ${newStatus.toLowerCase()} but email was not sent`), {
+            icon: '⚠️',
+            style: { background: '#fff', color: '#9a3412', fontWeight: 600 },
+          })
+        }
       } else {
         toast.success(`Application ${newStatus.toLowerCase()} successfully`)
       }

@@ -1,5 +1,5 @@
-
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -12,12 +12,15 @@ function Header() {
   const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
+  const confirmLogout = () => {
     logout();
     setDropdownOpen(false);
+    setMobileOpen(false);
+    setShowLogoutConfirm(false);
     navigate('/login');
   };
 
@@ -58,18 +61,18 @@ function Header() {
                   className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-sm font-semibold text-primary border border-primary/15 bg-white hover:bg-primary/5 hover:border-primary/30 transition-all duration-200 focus:outline-none shadow-sm group"
                 >
                   {/* Avatar */}
-                  <span className="w-8 h-8 rounded-full bg-gradient-to-br from-accent-orange to-primary flex items-center justify-center text-white text-sm font-bold uppercase shadow-sm flex-shrink-0">
+                  <span className="w-8 h-8 rounded-full bg-linear-to-br from-accent-orange to-primary flex items-center justify-center text-white text-sm font-bold uppercase shadow-sm shrink-0">
                     {(user.fullName || user.name || user.studentEmail || '?')[0].toUpperCase()}
                   </span>
-                  <span className="hidden sm:inline-block max-w-[120px] truncate text-primary/80">{user.fullName || user.name || user.studentEmail}</span>
+                  <span className="hidden sm:inline-block max-w-30 truncate text-primary/80">{user.fullName || user.name || user.studentEmail}</span>
                   <svg className={`w-3.5 h-3.5 text-primary/40 transition-transform duration-200 ${dropdownOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
                 </button>
                 {dropdownOpen && (
                   <div className="absolute right-0 mt-2 w-56 bg-white border border-primary/8 rounded-2xl shadow-xl z-50 overflow-hidden">
                     {/* User info header */}
-                    <div className="px-4 py-3.5 bg-gradient-to-br from-primary/5 to-accent-orange/5 border-b border-primary/8">
+                    <div className="px-4 py-3.5 bg-linear-to-br from-primary/5 to-accent-orange/5 border-b border-primary/8">
                       <div className="flex items-center gap-3">
-                        <span className="w-10 h-10 rounded-full bg-gradient-to-br from-accent-orange to-primary flex items-center justify-center text-white text-base font-bold uppercase shadow flex-shrink-0">
+                        <span className="w-10 h-10 rounded-full bg-linear-to-br from-accent-orange to-primary flex items-center justify-center text-white text-base font-bold uppercase shadow shrink-0">
                           {(user.fullName || user.name || user.studentEmail || '?')[0].toUpperCase()}
                         </span>
                         <div className="min-w-0">
@@ -97,7 +100,7 @@ function Header() {
                     </div>
                     <div className="border-t border-primary/8 py-1.5">
                       <button
-                        onClick={handleLogout}
+                        onClick={() => setShowLogoutConfirm(true)}
                         className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors"
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" /></svg>
@@ -163,8 +166,8 @@ function Header() {
             <div className="pt-3 flex flex-col gap-2">
               {user ? (
                 <>
-                  <div className="flex items-center gap-3 px-4 py-3 bg-gradient-to-r from-primary/5 to-accent-orange/5 rounded-xl">
-                    <span className="w-9 h-9 rounded-full bg-gradient-to-br from-accent-orange to-primary flex items-center justify-center text-white text-sm font-bold uppercase shadow flex-shrink-0">
+                  <div className="flex items-center gap-3 px-4 py-3 bg-linear-to-r from-primary/5 to-accent-orange/5 rounded-xl">
+                    <span className="w-9 h-9 rounded-full bg-linear-to-br from-accent-orange to-primary flex items-center justify-center text-white text-sm font-bold uppercase shadow shrink-0">
                       {(user.fullName || user.name || user.studentEmail || '?')[0].toUpperCase()}
                     </span>
                     <div className="min-w-0">
@@ -173,7 +176,7 @@ function Header() {
                     </div>
                   </div>
                   <button onClick={() => { setMobileOpen(false); navigate('/profile'); }} className="w-full text-left px-4 py-2.5 text-sm text-primary/70 hover:text-primary hover:bg-primary/5 rounded-xl transition-colors">My Profile</button>
-                  <button onClick={() => { setMobileOpen(false); handleLogout(); }} className="px-4 py-2.5 text-center text-sm font-semibold text-red-500 border border-red-200 rounded-xl hover:bg-red-50 transition-colors">Sign Out</button>
+                  <button onClick={() => setShowLogoutConfirm(true)} className="px-4 py-2.5 text-center text-sm font-semibold text-red-500 border border-red-200 rounded-xl hover:bg-red-50 transition-colors">Sign Out</button>
                 </>
               ) : (
                 <>
@@ -184,6 +187,32 @@ function Header() {
             </div>
           </div>
         </div>
+      )}
+
+      {showLogoutConfirm && createPortal(
+        <div className="fixed inset-0 z-300 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xl" onClick={() => setShowLogoutConfirm(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="px-6 pt-6 pb-4 border-b border-primary/8">
+              <h2 className="text-lg font-bold text-primary">Confirm Sign Out</h2>
+              <p className="text-sm text-primary/50 mt-1">Are you sure you want to sign out from this account?</p>
+            </div>
+            <div className="px-6 py-5 flex gap-2">
+              <button
+                onClick={() => setShowLogoutConfirm(false)}
+                className="flex-1 px-4 py-2.5 rounded-xl border border-light-border text-primary/70 text-sm font-semibold hover:bg-light-input/50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmLogout}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 transition-colors"
+              >
+                Sign Out
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
       )}
     </header>
   );
