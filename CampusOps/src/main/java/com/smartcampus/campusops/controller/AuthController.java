@@ -31,9 +31,12 @@ public class AuthController {
             com.smartcampus.campusops.model.User saved = userService.registerUser(user, idCardImage);
             logger.info("User saved: {}", saved);
             return ResponseEntity.ok(saved);
+        } catch (IllegalArgumentException e) {
+            logger.warn("Signup validation failed: {}", e.getMessage());
+            return ResponseEntity.badRequest().body(e.getMessage());
         } catch (Exception e) {
             logger.error("Signup error", e);
-            return ResponseEntity.badRequest().body("Signup failed: " + e.getMessage());
+            return ResponseEntity.badRequest().body("Signup failed. Please try again.");
         }
     }
     @PostMapping("/login")
