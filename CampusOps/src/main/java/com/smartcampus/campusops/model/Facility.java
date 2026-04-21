@@ -4,8 +4,6 @@ import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -15,6 +13,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.util.LinkedHashSet;
@@ -23,19 +22,6 @@ import java.util.Set;
 @Entity
 @Table(name = "facilities")
 public class Facility {
-
-    public enum FacilityStatus {
-        OPERATIONAL,
-        PARTIAL_MAINTENANCE,
-        UNDER_MAINTENANCE
-    }
-
-    public enum Amenity {
-        WI_FI,
-        CCTV,
-        AIR_CONDITIONING,
-        ELEVATOR
-    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -74,25 +60,32 @@ public class Facility {
     @Column(nullable = false)
     private Integer totalResources;
 
-    @NotNull(message = "Status is required")
-    @Enumerated(EnumType.STRING)
+    @NotBlank(message = "Status is required")
+    @Size(min = 2, max = 30, message = "Status must be between 2 and 30 characters")
     @Column(nullable = false, length = 30)
-    private FacilityStatus status;
+    private String status;
 
     @NotNull(message = "Operational is required")
     @Column(nullable = false)
     private Boolean operational;
 
-    @ElementCollection(targetClass = Amenity.class)
+    @ElementCollection
     @CollectionTable(name = "facility_amenities", joinColumns = @JoinColumn(name = "facility_id"))
-    @Enumerated(EnumType.STRING)
     @Column(name = "amenity", nullable = false, length = 30)
-    private Set<Amenity> amenities = new LinkedHashSet<>();
+    private Set<String> amenities = new LinkedHashSet<>();
 
     @NotBlank(message = "Resources in this facility is required")
     @Size(min = 2, max = 1500, message = "Resources in this facility must be between 2 and 1500 characters")
     @Column(nullable = false, length = 1500)
     private String resourcesInFacility;
+
+        @Size(max = 1000, message = "Picture URL must be at most 1000 characters")
+        @Pattern(
+            regexp = "^(|https?://.*)$",
+            message = "Picture URL must start with http:// or https://"
+        )
+        @Column(length = 1000)
+        private String pictureUrl;
 
     public Long getId() {
         return id;
@@ -150,11 +143,11 @@ public class Facility {
         this.totalResources = totalResources;
     }
 
-    public FacilityStatus getStatus() {
+    public String getStatus() {
         return status;
     }
 
-    public void setStatus(FacilityStatus status) {
+    public void setStatus(String status) {
         this.status = status;
     }
 
@@ -166,11 +159,11 @@ public class Facility {
         this.operational = operational;
     }
 
-    public Set<Amenity> getAmenities() {
+    public Set<String> getAmenities() {
         return amenities;
     }
 
-    public void setAmenities(Set<Amenity> amenities) {
+    public void setAmenities(Set<String> amenities) {
         this.amenities = amenities;
     }
 
@@ -180,5 +173,13 @@ public class Facility {
 
     public void setResourcesInFacility(String resourcesInFacility) {
         this.resourcesInFacility = resourcesInFacility;
+    }
+
+    public String getPictureUrl() {
+        return pictureUrl;
+    }
+
+    public void setPictureUrl(String pictureUrl) {
+        this.pictureUrl = pictureUrl;
     }
 }

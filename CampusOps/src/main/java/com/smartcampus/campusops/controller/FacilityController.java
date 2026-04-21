@@ -1,5 +1,6 @@
 package com.smartcampus.campusops.controller;
 
+import com.cloudinary.Cloudinary;
 import com.smartcampus.campusops.model.Facility;
 import com.smartcampus.campusops.repository.FacilityRepository;
 import jakarta.validation.Valid;
@@ -14,9 +15,14 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/facilities")
@@ -24,9 +30,11 @@ import java.util.List;
 public class FacilityController {
 
     private final FacilityRepository facilityRepository;
+    private final Cloudinary cloudinary;
 
-    public FacilityController(FacilityRepository facilityRepository) {
+    public FacilityController(FacilityRepository facilityRepository, Cloudinary cloudinary) {
         this.facilityRepository = facilityRepository;
+        this.cloudinary = cloudinary;
     }
 
     @GetMapping
@@ -38,6 +46,28 @@ public class FacilityController {
     public ResponseEntity<Facility> createFacility(@Valid @RequestBody Facility facility) {
         Facility saved = facilityRepository.save(facility);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    }
+
+    @PostMapping("/upload-photo")
+    public ResponseEntity<Map<String, String>> uploadFacilityPhoto(@RequestParam("photo") MultipartFile photo) {
+        if (photo == null || photo.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Photo is required");
+        }
+        String contentType = photo.getContentType() == null ? "" : photo.getContentType();
+        if (!contentType.toLowerCase().startsWith("image/")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only image files are allowed");
+        }
+
+        try {
+            Map<String, Object> uploadResult = cloudinary.uploader().upload(photo.getBytes(), Map.of());
+            String secureUrl = String.valueOf(uploadResult.get("secure_url"));
+
+            Map<String, String> response = new LinkedHashMap<>();
+            response.put("pictureUrl", secureUrl);
+            return ResponseEntity.ok(response);
+        } catch (IOException ex) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to upload photo");
+        }
     }
 
     @PutMapping("/{id}")

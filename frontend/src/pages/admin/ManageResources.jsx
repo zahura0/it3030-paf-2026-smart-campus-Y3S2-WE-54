@@ -80,6 +80,8 @@ export default function ManageResources() {
   const [isSubmittingFacility, setIsSubmittingFacility] = useState(false)
   const [isDeletingFacilityId, setIsDeletingFacilityId] = useState(null)
   const [facilityFormErrors, setFacilityFormErrors] = useState({})
+  const [facilityPhotoFile, setFacilityPhotoFile] = useState(null)
+  const [facilityPhotoPreviewUrl, setFacilityPhotoPreviewUrl] = useState('')
   const [facilityFormData, setFacilityFormData] = useState({
     building: '',
     floor: '',
@@ -91,6 +93,7 @@ export default function ManageResources() {
     operational: '',
     amenities: [],
     resourcesInFacility: '',
+    pictureUrl: '',
   })
   const [formData, setFormData] = useState({
     resourceId: '',
@@ -194,6 +197,11 @@ export default function ManageResources() {
   }
 
   const resetFacilityForm = () => {
+    if (facilityPhotoPreviewUrl && facilityPhotoPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(facilityPhotoPreviewUrl)
+    }
+    setFacilityPhotoFile(null)
+    setFacilityPhotoPreviewUrl('')
     setFacilityFormData({
       building: '',
       floor: '',
@@ -205,6 +213,7 @@ export default function ManageResources() {
       operational: '',
       amenities: [],
       resourcesInFacility: '',
+      pictureUrl: '',
     })
     setFacilityFormErrors({})
   }
@@ -235,7 +244,10 @@ export default function ManageResources() {
       operational: facility.operational == null ? '' : String(Boolean(facility.operational)),
       amenities: Array.isArray(facility.amenities) ? facility.amenities : [],
       resourcesInFacility: facility.resourcesInFacility || '',
+      pictureUrl: facility.pictureUrl || '',
     })
+    setFacilityPhotoFile(null)
+    setFacilityPhotoPreviewUrl(facility.pictureUrl || '')
     setFacilityFormErrors({})
     setIsAddFacilityModalOpen(true)
   }
@@ -294,6 +306,27 @@ export default function ManageResources() {
     return errors
   }
 
+  const onFacilityPhotoChange = (e) => {
+    const selected = e.target.files?.[0]
+    if (!selected) {
+      return
+    }
+
+    if (!selected.type.toLowerCase().startsWith('image/')) {
+      setFacilityFormErrors((prev) => ({ ...prev, photo: 'Only image files are allowed' }))
+      return
+    }
+
+    if (facilityPhotoPreviewUrl && facilityPhotoPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(facilityPhotoPreviewUrl)
+    }
+
+    const previewUrl = URL.createObjectURL(selected)
+    setFacilityPhotoFile(selected)
+    setFacilityPhotoPreviewUrl(previewUrl)
+    setFacilityFormErrors((prev) => ({ ...prev, photo: undefined, message: undefined }))
+  }
+
   const handleSaveFacility = async (e) => {
     e.preventDefault()
 
@@ -307,6 +340,26 @@ export default function ManageResources() {
     setFacilityFormErrors({})
 
     try {
+      let pictureUrl = facilityFormData.pictureUrl.trim()
+
+      if (facilityPhotoFile) {
+        const uploadData = new FormData()
+        uploadData.append('photo', facilityPhotoFile)
+
+        const uploadResponse = await fetch(`${FACILITIES_API_BASE_URL}/upload-photo`, {
+          method: 'POST',
+          body: uploadData,
+        })
+
+        const uploadResult = await uploadResponse.json().catch(() => ({}))
+        if (!uploadResponse.ok) {
+          setFacilityFormErrors({ message: uploadResult?.message || 'Failed to upload photo' })
+          return
+        }
+
+        pictureUrl = uploadResult?.pictureUrl || ''
+      }
+
       const payload = {
         building: facilityFormData.building.trim(),
         floor: Number(facilityFormData.floor),
@@ -318,6 +371,7 @@ export default function ManageResources() {
         operational: facilityFormData.operational === 'true',
         amenities: facilityFormData.amenities,
         resourcesInFacility: facilityFormData.resourcesInFacility.trim(),
+        pictureUrl,
       }
 
       const isUpdateRequest = isEditFacilityMode && editingFacilityDbId != null
@@ -799,8 +853,18 @@ export default function ManageResources() {
           {filteredFacilities.map((f) => (
             <div key={f.id} className="bg-white rounded-2xl border border-light-border overflow-hidden hover:shadow-md transition-shadow">
               {/* Facility Image Placeholder */}
-              <div className="h-36 bg-linear-to-br from-primary/5 to-accent-orange/5 flex items-center justify-center relative">
-                <svg className="w-12 h-12 text-primary/15" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 7.5h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Z" /></svg>
+              <div className="h-36 bg-linear-to-br from-primary/5 to-accent-orange/5 flex items-center justify-center relative overflow-hidden">
+                {f.pictureUrl || f.image ? (
+                  <img
+                    src={f.pictureUrl || f.image}
+                    alt={f.building || f.name || 'Facility'}
+                    className="absolute inset-0 w-full h-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none'
+                    }}
+                  />
+                ) : null}
+                <svg className="w-12 h-12 text-primary/15 relative z-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 7.5h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Z" /></svg>
                 <div className="absolute top-3 left-3 flex gap-2">
                   <span className={`text-xs font-medium px-2.5 py-1 rounded-lg ${facilityTypeColor[f.type] || 'bg-slate-50 text-slate-700'}`}>{f.type}</span>
                   <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${statusColor[formatFacilityStatus(f.status)] || 'bg-slate-50 text-slate-700 border-slate-200'}`}>{formatFacilityStatus(f.status)}</span>
@@ -900,6 +964,11 @@ export default function ManageResources() {
               </div>
             </div>
             <div className="px-6 py-5 space-y-4">
+              {(selectedFacility.pictureUrl || selectedFacility.image) && (
+                <div className="rounded-xl overflow-hidden border border-light-border">
+                  <img src={selectedFacility.pictureUrl || selectedFacility.image} alt={selectedFacility.building || 'Facility'} className="w-full h-44 object-cover" />
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-gray-50 rounded-lg p-3">
                   <p className="text-xs text-gray-400">Type</p>
@@ -1118,6 +1187,27 @@ export default function ManageResources() {
                     className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${facilityFormErrors.resourcesInFacility ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
                   />
                   {facilityFormErrors.resourcesInFacility && <p className="text-xs text-red-500 mt-1">{facilityFormErrors.resourcesInFacility}</p>}
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-primary/60 mb-1">Facility Picture</label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={onFacilityPhotoChange}
+                    className="w-full px-3 py-2.5 bg-light-input border border-light-border rounded-xl text-sm text-primary focus:outline-none focus:border-primary/30 transition-colors"
+                  />
+                  {facilityPhotoPreviewUrl && (
+                    <div className="mt-3 rounded-xl overflow-hidden border border-light-border">
+                      <img src={facilityPhotoPreviewUrl} alt="Facility preview" className="w-full h-40 object-cover" />
+                    </div>
+                  )}
+                  <input
+                    type="hidden"
+                    value={facilityFormData.pictureUrl}
+                    onChange={(e) => onFacilityFormFieldChange('pictureUrl', e.target.value)}
+                  />
+                  {facilityFormErrors.photo && <p className="text-xs text-red-500 mt-1">{facilityFormErrors.photo}</p>}
                 </div>
               </div>
 
