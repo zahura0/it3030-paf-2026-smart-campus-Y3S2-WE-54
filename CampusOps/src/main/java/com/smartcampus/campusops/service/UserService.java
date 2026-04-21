@@ -36,8 +36,8 @@ public class UserService {
         if (user.getRole() == null || user.getRole().isBlank()) {
             user.setRole("STUDENT");
         }
-        user.setApplicationStatus("PENDING");
-        user.setAccountStatus("PENDING");
+        user.setApplicationStatus("APPROVED");
+        user.setAccountStatus("ACTIVE");
         return userRepository.save(user);
     }
 

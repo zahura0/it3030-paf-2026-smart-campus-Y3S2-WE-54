@@ -1,15 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext.jsx'
+import { apiFetch } from '../utils/api.js'
 
-const categoryOptions = [
-  'All Categories',
-  'Lecture Halls & Rooms',
-  'Computer Labs',
-  'AV & Multimedia Equipment',
-  'Lab Equipment',
-  'Furniture & Supplies',
-  'Sports & Recreation',
-]
+const GUEST_VISIBLE_CATEGORIES = ['Lecture Halls & Rooms', 'Sports & Recreation']
 
 const sampleReservations = [
   { id: 'RES-001', resource: 'Lecture Theater 301', resourceId: 'LH-001', category: 'Lecture Halls & Rooms', date: '2026-04-08', startTime: '08:00', endTime: '10:00', status: 'Active', building: 'Block A', floor: '3rd Floor' },
@@ -25,6 +19,21 @@ const sampleReservations = [
   { id: 'RES-011', resource: 'DSLR Camera — Canon EOS', resourceId: 'AV-005', category: 'AV & Multimedia Equipment', date: '2026-04-11', startTime: '08:00', endTime: '17:00', status: 'In Queue', building: 'Media Room', floor: '-' },
   { id: 'RES-012', resource: 'Computer Lab 2', resourceId: 'CL-002', category: 'Computer Labs', date: '2026-04-12', startTime: '14:00', endTime: '16:00', status: 'In Queue', building: 'Block B', floor: '2nd Floor' },
 ]
+
+function formatTime(value) {
+  if (!value) return '--:--'
+  return String(value).slice(0, 5)
+}
+
+function mapApiStatus(status) {
+  const normalized = (status || '').toUpperCase()
+  if (normalized === 'APPROVED') return 'Active'
+  if (normalized === 'PENDING') return 'In Queue'
+  if (normalized === 'CONFLICT') return 'In Queue'
+  if (normalized === 'COMPLETED') return 'Completed'
+  if (normalized === 'CANCELLED') return 'Completed'
+  return 'In Queue'
+}
 
 const statusColor = {
   Active: 'bg-green-50 text-green-700 border-green-200',
@@ -63,12 +72,63 @@ function formatDateKey(d) {
 const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export default function MyReservations() {
+  const { token } = useAuth()
   const [currentWeek, setCurrentWeek] = useState(new Date('2026-04-08'))
   const [selectedCategory, setSelectedCategory] = useState('All Categories')
+  const [myBookings, setMyBookings] = useState([])
+  const [loadingBookings, setLoadingBookings] = useState(false)
+
+  useEffect(() => {
+    if (!token) {
+      setMyBookings([])
+      return
+    }
+
+    const fetchMyBookings = async () => {
+      try {
+        setLoadingBookings(true)
+        const res = await apiFetch('/api/bookings/my', { method: 'GET' }, token)
+        if (!res.ok) {
+          throw new Error(await res.text())
+        }
+
+        const data = await res.json()
+        const mapped = (Array.isArray(data) ? data : []).map((booking) => ({
+          id: booking.bookingCode || `BK-${booking.id}`,
+          resource: booking.resourceName || booking.resourceCode || 'Resource',
+          resourceId: booking.resourceCode || '-',
+          category: booking.category || 'Other',
+          date: booking.date,
+          startTime: formatTime(booking.startTime),
+          endTime: formatTime(booking.endTime),
+          status: mapApiStatus(booking.status),
+          building: booking.building || '-',
+          floor: booking.floor || '-',
+        }))
+
+        setMyBookings(mapped)
+      } catch {
+        setMyBookings([])
+      } finally {
+        setLoadingBookings(false)
+      }
+    }
+
+    fetchMyBookings()
+  }, [token])
 
   const weekDays = getDaysOfWeek(currentWeek)
 
-  const filtered = sampleReservations.filter(
+  const dataSource = token
+    ? myBookings
+    : sampleReservations.filter((r) => GUEST_VISIBLE_CATEGORIES.includes(r.category))
+
+  const categoryOptions = useMemo(() => {
+    const categories = [...new Set(dataSource.map((r) => r.category).filter(Boolean))]
+    return ['All Categories', ...categories]
+  }, [dataSource])
+
+  const filtered = dataSource.filter(
     (r) => selectedCategory === 'All Categories' || r.category === selectedCategory
   )
 
@@ -110,7 +170,16 @@ export default function MyReservations() {
             My <span className="text-accent-orange">Reservations</span>
           </h1>
           <p className="mt-2 text-primary/40 max-w-lg">View and manage your resource reservations across all categories.</p>
+          {!token && (
+            <p className="mt-2 text-sm text-primary/55">Guest view shows only Lecture Hall and Ground reservations.</p>
+          )}
         </div>
+
+        {token && loadingBookings && (
+          <div className="mb-6 bg-white rounded-xl border border-primary/5 p-3 text-sm text-primary/60">
+            Loading your reservations...
+          </div>
+        )}
 
         {/* Controls Bar */}
         <div className="bg-white rounded-2xl border border-primary/5 p-4 mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">

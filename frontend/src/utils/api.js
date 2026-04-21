@@ -1,8 +1,9 @@
 export const API_BASE_URL = 'http://localhost:8080';
 
 export async function apiFetch(path, options = {}, token) {
+  const isFormData = options?.body instanceof FormData;
   const headers = {
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...(options.headers || {}),
   };
 

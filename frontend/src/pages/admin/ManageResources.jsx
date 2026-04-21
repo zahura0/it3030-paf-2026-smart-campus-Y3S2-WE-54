@@ -46,6 +46,8 @@ export default function ManageResources() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [form, setForm] = useState(initialForm)
+  const [resourceImage, setResourceImage] = useState(null)
+  const [resourceImagePreview, setResourceImagePreview] = useState('')
 
   const fetchResources = async () => {
     try {
@@ -94,15 +96,19 @@ export default function ManageResources() {
     if (isSaving) return
     setIsModalOpen(false)
     setForm(initialForm)
+    setResourceImage(null)
+    setResourceImagePreview('')
   }
 
   const openModal = () => {
     setForm(initialForm)
+    setResourceImage(null)
+    setResourceImagePreview('')
     setIsModalOpen(true)
   }
 
   const submitResource = async () => {
-    if (!form.resourceCode.trim() || !form.name.trim() || !form.building.trim() || !form.floor.trim()) {
+    if (!form.name.trim() || !form.building.trim() || !form.floor.trim()) {
       toast.error('Please fill all required fields')
       return
     }
@@ -122,13 +128,19 @@ export default function ManageResources() {
       return
     }
 
+    const formData = new FormData()
+    formData.append('resource', new Blob([JSON.stringify(payload)], { type: 'application/json' }))
+    if (resourceImage) {
+      formData.append('resourceImage', resourceImage)
+    }
+
     try {
       setIsSaving(true)
       const res = await apiFetch(
         '/api/resources',
         {
           method: 'POST',
-          body: JSON.stringify(payload),
+          body: formData,
         },
         token
       )
@@ -204,6 +216,7 @@ export default function ManageResources() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-light-border bg-light-input/50">
+                <th className="text-left px-5 py-3.5 text-xs font-semibold text-primary/40 uppercase tracking-wider">Image</th>
                 <th className="text-left px-5 py-3.5 text-xs font-semibold text-primary/40 uppercase tracking-wider">Code</th>
                 <th className="text-left px-5 py-3.5 text-xs font-semibold text-primary/40 uppercase tracking-wider">Name</th>
                 <th className="text-left px-5 py-3.5 text-xs font-semibold text-primary/40 uppercase tracking-wider">Category</th>
@@ -214,14 +227,23 @@ export default function ManageResources() {
             </thead>
             <tbody className="divide-y divide-light-border">
               {loading ? (
-                <tr><td colSpan={6} className="px-5 py-8 text-sm text-primary/50">Loading resources...</td></tr>
+                <tr><td colSpan={7} className="px-5 py-8 text-sm text-primary/50">Loading resources...</td></tr>
               ) : filteredResources.length === 0 ? (
-                <tr><td colSpan={6} className="px-5 py-8 text-sm text-primary/50">No resources found</td></tr>
+                <tr><td colSpan={7} className="px-5 py-8 text-sm text-primary/50">No resources found</td></tr>
               ) : (
                 filteredResources.map((resource) => {
                   const normalizedStatus = (resource.status || '').toUpperCase()
                   return (
                     <tr key={resource.id} className="hover:bg-light-input/30 transition-colors">
+                      <td className="px-5 py-4">
+                        <div className="w-11 h-11 rounded-xl overflow-hidden border border-light-border bg-light-input">
+                          {resource.imageUrl ? (
+                            <img src={resource.imageUrl} alt={resource.name} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-primary/30 text-[10px] font-semibold">No image</div>
+                          )}
+                        </div>
+                      </td>
                       <td className="px-5 py-4 font-mono text-xs text-primary/60">{resource.resourceCode}</td>
                       <td className="px-5 py-4 text-sm font-semibold text-primary">{resource.name}</td>
                       <td className="px-5 py-4 text-sm text-primary/70">{resource.category}</td>
@@ -253,7 +275,7 @@ export default function ManageResources() {
               <input
                 value={form.resourceCode}
                 onChange={(e) => setForm((p) => ({ ...p, resourceCode: e.target.value }))}
-                placeholder="Resource code (ex: LH-010)"
+                placeholder="Resource code (optional, ex: LH-010)"
                 className="px-3 py-2.5 rounded-xl border border-light-border text-sm"
               />
               <select
@@ -304,6 +326,27 @@ export default function ManageResources() {
                 placeholder="Capacity (optional)"
                 className="sm:col-span-2 px-3 py-2.5 rounded-xl border border-light-border text-sm"
               />
+
+              <label className="sm:col-span-2 border border-dashed border-light-border rounded-xl p-3 bg-light-input/40 cursor-pointer hover:bg-light-input transition-colors">
+                <div className="text-sm font-medium text-primary/70">Resource Image (optional)</div>
+                <div className="text-xs text-primary/40 mt-1">PNG, JPG, JPEG</div>
+                <input
+                  type="file"
+                  accept="image/png, image/jpeg, image/jpg"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    setResourceImage(file)
+                    setResourceImagePreview(URL.createObjectURL(file))
+                  }}
+                />
+                {resourceImagePreview && (
+                  <div className="mt-3 w-26 h-26 rounded-lg overflow-hidden border border-light-border bg-white">
+                    <img src={resourceImagePreview} alt="Resource preview" className="w-full h-full object-cover" />
+                  </div>
+                )}
+              </label>
             </div>
 
             <div className="px-6 pb-6 flex gap-2">

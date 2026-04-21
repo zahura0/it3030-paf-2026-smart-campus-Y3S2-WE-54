@@ -46,7 +46,6 @@ export default function Resources() {
   const [resources, setResources] = useState([])
   const [activeCategory, setActiveCategory] = useState(null)
   const [search, setSearch] = useState('')
-  const [filterStatus, setFilterStatus] = useState('All')
   const [loading, setLoading] = useState(true)
 
   const [bookingTarget, setBookingTarget] = useState(null)
@@ -103,8 +102,8 @@ export default function Resources() {
           item.name.toLowerCase().includes(q) ||
           (item.resourceCode || '').toLowerCase().includes(q) ||
           item.building.toLowerCase().includes(q)
-        const matchStatus = filterStatus === 'All' || statusLabel(item.status) === filterStatus
-        return matchSearch && matchStatus
+        const isAvailable = (item.status || '').toUpperCase() === 'AVAILABLE'
+        return matchSearch && isAvailable
       })
     : []
 
@@ -176,7 +175,6 @@ export default function Resources() {
               onClick={() => {
                 setActiveCategory(null)
                 setSearch('')
-                setFilterStatus('All')
               }}
               className="inline-flex items-center gap-1.5 text-sm text-primary/40 hover:text-primary transition-colors mb-4"
             >
@@ -230,29 +228,16 @@ export default function Resources() {
 
         {activeCategory && activeCat && (
           <>
-            <div className="card-glass rounded-2xl p-4 mb-8 flex flex-col md:flex-row gap-3">
-              <div className="relative flex-1">
+            <div className="card-glass rounded-2xl p-4 mb-8">
+              <div className="relative">
                 <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-primary/30" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
                 <input
                   type="text"
-                  placeholder="Search by name, code, or building..."
+                  placeholder="Search available resources by name, code, or building..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 bg-light-input border border-light-border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none focus:border-primary/30 transition-colors"
                 />
-              </div>
-              <div className="flex gap-1 bg-light-input border border-light-border rounded-xl p-1">
-                {['All', 'Available', 'Booked', 'Maintenance'].map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => setFilterStatus(s)}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-                      filterStatus === s ? 'bg-primary text-white shadow-sm' : 'text-primary/50 hover:text-primary'
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
               </div>
             </div>
 
@@ -268,7 +253,7 @@ export default function Resources() {
                     <div key={item.id} className="group rounded-2xl overflow-hidden border border-primary/5 bg-white shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300">
                       <div className="relative h-40 overflow-hidden">
                         <div className={`absolute inset-0 bg-linear-to-br ${activeCat.accent} opacity-5`} />
-                        <img src={activeCat.image} alt={item.name} className="w-full h-full object-contain p-5 group-hover:scale-105 transition-transform duration-500" />
+                        <img src={item.imageUrl || activeCat.image} alt={item.name} className="w-full h-full object-contain p-5 group-hover:scale-105 transition-transform duration-500" />
                         <div className="absolute top-3 right-3">
                           <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${STATUS_STYLE[normalizedStatus] || STATUS_STYLE.MAINTENANCE}`}>
                             {statusLabel(normalizedStatus)}
