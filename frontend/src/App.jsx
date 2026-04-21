@@ -4,6 +4,7 @@ import SignUp from './pages/SignUp'
 import Home from './pages/Home'
 import Resources from './pages/Resources'
 import MyReservations from './pages/MyReservations'
+import MyIncidents from './pages/MyIncidents'
 import MainLayout from './layouts/MainLayout'
 import AdminLayout from './layouts/AdminLayout'
 import Dashboard from './pages/admin/Dashboard'
@@ -35,6 +36,7 @@ function App() {
         <Route path="/home" element={<Home />} />
         <Route path="/resources" element={<Resources />} />
         <Route path="/reservations" element={<MyReservations />} />
+        <Route path="/incidents" element={<MyIncidents />} />
         <Route path="/profile" element={<UserProfile />} />
       </Route>
 
