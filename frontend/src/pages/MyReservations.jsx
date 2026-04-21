@@ -38,8 +38,23 @@ const statusClasses = {
   Completed: 'bg-gray-100 text-gray-500 border-gray-200',
 }
 
+const categoryColor = {
+  'Lecture Halls': 'bg-blue-500',
+  'Labs': 'bg-green-500',
+  'Meeting Rooms': 'bg-purple-500',
+  'Equipment': 'bg-orange-500',
+}
+
+const statusColor = {
+  'Upcoming': 'bg-blue-50 text-blue-700 border-blue-200',
+  'Completed': 'bg-gray-50 text-gray-700 border-gray-200',
+}
+
 export default function MyReservations() {
   const { user, token } = useAuth()
+  const [reservations, setReservations] = useState([])
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState('')
   const [currentWeek, setCurrentWeek] = useState(new Date('2026-04-08'))
   const [selectedCategory, setSelectedCategory] = useState('All Categories')
   const [showRaiseTicketModal, setShowRaiseTicketModal] = useState(false)
@@ -194,6 +209,25 @@ export default function MyReservations() {
     }
   }
 
+  const filtered = reservations.filter((r) => {
+    if (selectedCategory === 'All Categories') return true
+    return getCategory(r.resource) === selectedCategory
+  }).map((r) => {
+    const [startTime, endTime] = r.timeSlot.split(' - ')
+    return {
+      id: r.bookingId,
+      resource: r.resource,
+      status: reservationStatus(r.date, r.timeSlot),
+      resourceId: r.resourceId || 'N/A',
+      startTime,
+      endTime,
+      building: 'Main Building', // Default values since not in original data
+      floor: '1st Floor',
+      date: r.date,
+      fullName: r.fullName
+    }
+  })
+
   return (
     <div className="py-12 sm:py-16">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -283,6 +317,7 @@ export default function MyReservations() {
               )
             })}
           </div>
+        )}
 
         {/* ========== LIST VIEW ========== */}
         <div className="bg-white rounded-2xl border border-primary/5 overflow-hidden">
