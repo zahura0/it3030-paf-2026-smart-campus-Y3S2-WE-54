@@ -7,6 +7,7 @@ const navLinks = [
   { to: '/home', label: 'Home' },
   { to: '/resources', label: 'Resources' },
   { to: '/reservations', label: 'Reservation Calendar' },
+  { to: '/incidents', label: 'My Incidents' },
 ]
 function Header() {
   const { pathname } = useLocation();
@@ -93,6 +94,13 @@ function Header() {
                       >
                         <svg className="w-4 h-4 text-primary/40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" /></svg>
                         My Reservations
+                      </button>
+                      <button
+                        onClick={() => { setDropdownOpen(false); navigate('/incidents'); }}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-primary/70 hover:text-primary hover:bg-primary/5 transition-colors"
+                      >
+                        <svg className="w-4 h-4 text-primary/40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" /></svg>
+                        My Incidents
                       </button>
                     </div>
                     <div className="border-t border-primary/8 py-1.5">
