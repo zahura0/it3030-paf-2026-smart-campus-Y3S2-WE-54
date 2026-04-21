@@ -34,4 +34,11 @@ public class ReservationService {
     public List<Reservation> getReservationsByResource(String resource) {
         return reservationRepository.findByResource(resource);
     }
+
+    public Reservation updateReservationStatus(Long bookingId, String newStatus) {
+        Reservation reservation = reservationRepository.findById(bookingId)
+                .orElseThrow(() -> new IllegalArgumentException("Reservation not found with ID: " + bookingId));
+        reservation.setStatus(newStatus);
+        return reservationRepository.save(reservation);
+    }
 }

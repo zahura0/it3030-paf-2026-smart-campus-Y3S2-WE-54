@@ -39,6 +39,9 @@ public class Reservation {
     @Column(name = "time_slot")
     private String timeSlot;
 
+    @Column(name = "status")
+    private String status = "Pending";
+
     // Constructors
     public Reservation() {}
 
@@ -48,6 +51,7 @@ public class Reservation {
         this.resource = resource;
         this.date = date;
         this.timeSlot = timeSlot;
+        this.status = "Pending";
     }
 
     // Getters and Setters
@@ -97,5 +101,13 @@ public class Reservation {
 
     public void setTimeSlot(String timeSlot) {
         this.timeSlot = timeSlot;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
     }
 }

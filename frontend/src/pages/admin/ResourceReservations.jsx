@@ -25,15 +25,15 @@ export default function ResourceReservations() {
       const response = await fetch('http://localhost:8080/api/reservations')
       if (response.ok) {
         const data = await response.json()
-        // Map reservations to display format
-        const mappedReservations = data.map((res, index) => ({
+        // Map reservations to display format with status from backend
+        const mappedReservations = data.map((res) => ({
           id: res.bookingId,
           fullName: res.fullName,
           email: res.email,
           resource: res.resource,
           date: res.date,
           timeSlot: res.timeSlot,
-          status: index % 3 === 0 ? 'Pending' : 'Approved', // Vary statuses for demonstration
+          status: res.status || 'Pending', // Use status from backend
           requestedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
         }))
         setReservations(mappedReservations)
@@ -50,15 +50,24 @@ export default function ResourceReservations() {
 
   const handleStatusChange = async (id, newStatus) => {
     updateReservationStatus(id, newStatus)
-    // Optionally call backend to persist the change
+    // Call backend to persist the change
     try {
-      await fetch(`http://localhost:8080/api/reservations/${id}/status`, {
+      const response = await fetch(`http://localhost:8080/api/reservations/${id}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: newStatus }),
       })
+      if (!response.ok) {
+        console.error('Error updating reservation status:', response.statusText)
+        setError('Failed to update reservation status')
+        // Revert the local change
+        fetchReservations()
+      }
     } catch (err) {
       console.error('Error updating reservation status:', err)
+      setError('Network error while updating status')
+      // Revert the local change
+      fetchReservations()
     }
   }
 
