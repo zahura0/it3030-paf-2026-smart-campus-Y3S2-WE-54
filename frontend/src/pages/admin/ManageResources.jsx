@@ -487,8 +487,8 @@ export default function ManageResources() {
       errors.capacity = 'Capacity must contain digits only'
     } else {
       const capacityNumber = Number(formData.capacity)
-      if (!Number.isInteger(capacityNumber) || capacityNumber < 1 || capacityNumber > 500) {
-        errors.capacity = 'Capacity must be between 1 and 500'
+      if (!Number.isInteger(capacityNumber) || capacityNumber < 0 || capacityNumber > 500) {
+        errors.capacity = 'Capacity must be between 0 and 500'
       }
     }
 
@@ -1339,9 +1339,12 @@ export default function ManageResources() {
                 <div>
                   <label className="block text-xs font-medium text-primary/60 mb-1">Capacity</label>
                   <input
-                    type="text"
+                    type="number"
                     inputMode="numeric"
                     pattern="[0-9]*"
+                    min={0}
+                    max={500}
+                    step={1}
                     maxLength={3}
                     value={formData.capacity}
                     onKeyDown={(e) => {
@@ -1357,7 +1360,7 @@ export default function ManageResources() {
                     }}
                     onChange={(e) => {
                       const nextValue = e.target.value.replace(/\D/g, '').slice(0, 3)
-                      if (/^\d{0,3}$/.test(nextValue)) {
+                      if (/^\d{0,3}$/.test(nextValue) && (nextValue === '' || Number(nextValue) <= 500)) {
                         onFormFieldChange('capacity', nextValue)
                       }
                     }}
