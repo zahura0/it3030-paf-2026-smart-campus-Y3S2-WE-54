@@ -454,17 +454,10 @@ export default function ManageResources() {
     }
 
     const resourceValue = formData.resource.trim()
-    if (resourceValue.length < 2 || resourceValue.length > 50) {
-      errors.resource = 'Resource must be between 2 and 50 characters'
-    } else if (!/^[A-Za-z0-9 ]+$/.test(resourceValue)) {
-      errors.resource = 'Resource can contain only letters, numbers, and spaces'
-    } else if (!/[A-Za-z]/.test(resourceValue)) {
-      errors.resource = 'Resource must include at least one letter'
-    } else {
-      const digitCount = (resourceValue.match(/\d/g) || []).length
-      if (digitCount > 4) {
-        errors.resource = 'Numbers are optional, but if added they must be 4 or fewer'
-      }
+    if (resourceValue.length < 1 || resourceValue.length > 30) {
+      errors.resource = 'Resource must be between 1 and 30 characters'
+    } else if (!/^[A-Za-z0-9]+$/.test(resourceValue)) {
+      errors.resource = 'Resource can contain only letters and numbers'
     }
 
     if (!facilityOptions.includes(formData.facility)) {
@@ -1268,8 +1261,11 @@ export default function ManageResources() {
                   <input
                     type="text"
                     value={formData.resource}
-                    onChange={(e) => onFormFieldChange('resource', e.target.value)}
-                    maxLength={50}
+                    onChange={(e) => {
+                      const nextValue = e.target.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 30)
+                      onFormFieldChange('resource', nextValue)
+                    }}
+                    maxLength={30}
                     placeholder="Lecture Hall 101"
                     className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${formErrors.resource ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
                   />
