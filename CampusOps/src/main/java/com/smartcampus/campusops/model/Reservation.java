@@ -1,6 +1,7 @@
 package com.smartcampus.campusops.model;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -38,6 +39,21 @@ public class Reservation {
     @NotBlank(message = "Time slot is required")
     @Column(name = "time_slot")
     private String timeSlot;
+
+    @NotNull(message = "Start time is required")
+    @Column(name = "start_time")
+    private LocalTime startTime;
+
+    @NotNull(message = "End time is required")
+    @Column(name = "end_time")
+    private LocalTime endTime;
+
+    @NotBlank(message = "Purpose is required")
+    private String purpose;
+
+    @NotNull(message = "Expected attendees is required")
+    @Column(name = "expected_attendees")
+    private Integer expectedAttendees;
 
     @Column(name = "status")
     private String status = "Pending";
@@ -104,6 +120,38 @@ public class Reservation {
 
     public void setTimeSlot(String timeSlot) {
         this.timeSlot = timeSlot;
+    }
+
+    public LocalTime getStartTime() {
+        return startTime;
+    }
+
+    public void setStartTime(LocalTime startTime) {
+        this.startTime = startTime;
+    }
+
+    public LocalTime getEndTime() {
+        return endTime;
+    }
+
+    public void setEndTime(LocalTime endTime) {
+        this.endTime = endTime;
+    }
+
+    public String getPurpose() {
+        return purpose;
+    }
+
+    public void setPurpose(String purpose) {
+        this.purpose = purpose;
+    }
+
+    public Integer getExpectedAttendees() {
+        return expectedAttendees;
+    }
+
+    public void setExpectedAttendees(Integer expectedAttendees) {
+        this.expectedAttendees = expectedAttendees;
     }
 
     public String getStatus() {

@@ -3,34 +3,16 @@ import { Link } from 'react-router-dom'
 
 const categoryOptions = [
   'All Categories',
-  'Lecture Halls & Rooms',
-  'Computer Labs',
-  'AV & Multimedia Equipment',
-  'Lab Equipment',
-  'Furniture & Supplies',
-  'Sports & Recreation',
+  'Bookings',
 ]
 
-const sampleReservations = [
-  { id: 'RES-001', resource: 'Lecture Theater 301', resourceId: 'LH-001', category: 'Lecture Halls & Rooms', date: '2026-04-08', startTime: '08:00', endTime: '10:00', status: 'Active', building: 'Block A', floor: '3rd Floor' },
-  { id: 'RES-002', resource: 'Computer Lab 1', resourceId: 'CL-001', category: 'Computer Labs', date: '2026-04-08', startTime: '10:00', endTime: '12:00', status: 'Active', building: 'Block B', floor: '1st Floor' },
-  { id: 'RES-003', resource: 'Epson Projector (4K)', resourceId: 'AV-001', category: 'AV & Multimedia Equipment', date: '2026-04-08', startTime: '14:00', endTime: '16:00', status: 'Upcoming', building: 'Equipment Store', floor: '-' },
-  { id: 'RES-004', resource: 'Seminar Room 205', resourceId: 'LH-003', category: 'Lecture Halls & Rooms', date: '2026-04-09', startTime: '09:00', endTime: '11:00', status: 'Upcoming', building: 'Block B', floor: '2nd Floor' },
-  { id: 'RES-005', resource: 'Arduino Starter Kit', resourceId: 'LE-003', category: 'Lab Equipment', date: '2026-04-09', startTime: '13:00', endTime: '15:00', status: 'Upcoming', building: 'IoT Lab', floor: '2nd Floor' },
-  { id: 'RES-006', resource: 'Indoor Badminton Court', resourceId: 'SR-001', category: 'Sports & Recreation', date: '2026-04-10', startTime: '16:00', endTime: '18:00', status: 'Upcoming', building: 'Sports Complex', floor: 'Ground Floor' },
-  { id: 'RES-007', resource: 'Conference Hall', resourceId: 'LH-004', category: 'Lecture Halls & Rooms', date: '2026-04-10', startTime: '09:00', endTime: '12:00', status: 'Upcoming', building: 'Block A', floor: 'Ground Floor' },
-  { id: 'RES-008', resource: 'Portable Whiteboard', resourceId: 'FS-001', category: 'Furniture & Supplies', date: '2026-04-11', startTime: '10:00', endTime: '14:00', status: 'Upcoming', building: 'Equipment Store', floor: '-' },
-  { id: 'RES-009', resource: 'Networking Lab', resourceId: 'CL-004', category: 'Computer Labs', date: '2026-04-07', startTime: '10:00', endTime: '12:00', status: 'Completed', building: 'Block B', floor: '3rd Floor' },
-  { id: 'RES-010', resource: 'Table Tennis Room', resourceId: 'SR-002', category: 'Sports & Recreation', date: '2026-04-06', startTime: '17:00', endTime: '19:00', status: 'Completed', building: 'Sports Complex', floor: 'Ground Floor' },
-  { id: 'RES-011', resource: 'DSLR Camera — Canon EOS', resourceId: 'AV-005', category: 'AV & Multimedia Equipment', date: '2026-04-11', startTime: '08:00', endTime: '17:00', status: 'In Queue', building: 'Media Room', floor: '-' },
-  { id: 'RES-012', resource: 'Computer Lab 2', resourceId: 'CL-002', category: 'Computer Labs', date: '2026-04-12', startTime: '14:00', endTime: '16:00', status: 'In Queue', building: 'Block B', floor: '2nd Floor' },
-]
+const sampleReservations = []
 
 const statusColor = {
-  Active: 'bg-green-50 text-green-700 border-green-200',
-  Upcoming: 'bg-blue-50 text-blue-700 border-blue-200',
-  Completed: 'bg-gray-100 text-gray-500 border-gray-200',
-  'In Queue': 'bg-amber-50 text-amber-700 border-amber-200',
+  Pending: 'bg-amber-50 text-amber-700 border-amber-200',
+  Approved: 'bg-green-50 text-green-700 border-green-200',
+  Rejected: 'bg-red-50 text-red-700 border-red-200',
+  Cancelled: 'bg-gray-100 text-gray-500 border-gray-200',
 }
 
 const categoryColor = {
@@ -63,12 +45,54 @@ function formatDateKey(d) {
 const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export default function MyReservations() {
+  const [email, setEmail] = useState('')
+  const [reservations, setReservations] = useState([])
   const [currentWeek, setCurrentWeek] = useState(new Date('2026-04-08'))
   const [selectedCategory, setSelectedCategory] = useState('All Categories')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
 
   const weekDays = getDaysOfWeek(currentWeek)
 
-  const filtered = sampleReservations.filter(
+  const loadBookings = async () => {
+    if (!email.trim()) {
+      setError('Please enter your email to load your bookings.')
+      return
+    }
+    setLoading(true)
+    setError('')
+    try {
+      const response = await fetch(`http://localhost:8080/api/reservations/email/${encodeURIComponent(email.trim())}`)
+      if (!response.ok) {
+        const text = await response.text()
+        setError(text || 'Unable to load bookings.')
+        setReservations([])
+      } else {
+        const data = await response.json()
+        const mapped = data.map((res) => ({
+          id: res.bookingId,
+          resource: res.resource,
+          date: res.date,
+          startTime: res.startTime || res.timeSlot?.split(' - ')[0] || '',
+          endTime: res.endTime || res.timeSlot?.split(' - ')[1] || '',
+          status: res.status || 'Pending',
+          purpose: res.purpose || '',
+          expectedAttendees: res.expectedAttendees || '-',
+          category: 'Bookings',
+          building: res.building || 'Campus',
+          floor: res.floor || '-',
+        }))
+        setReservations(mapped)
+      }
+    } catch (err) {
+      setError('Network error while loading bookings.')
+      setReservations([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const filtered = reservations.filter(
     (r) => selectedCategory === 'All Categories' || r.category === selectedCategory
   )
 
@@ -93,9 +117,10 @@ export default function MyReservations() {
   })
 
   // Stats
-  const active = filtered.filter((r) => r.status === 'Active').length
-  const upcoming = filtered.filter((r) => r.status === 'Upcoming').length
-  const inQueue = filtered.filter((r) => r.status === 'In Queue').length
+  const approvedCount = filtered.filter((r) => r.status === 'Approved').length
+  const pendingCount = filtered.filter((r) => r.status === 'Pending').length
+  const rejectedCount = filtered.filter((r) => r.status === 'Rejected').length
+  const cancelledCount = filtered.filter((r) => r.status === 'Cancelled').length
 
   return (
     <div className="py-12 sm:py-16">
@@ -113,9 +138,8 @@ export default function MyReservations() {
         </div>
 
         {/* Controls Bar */}
-        <div className="bg-white rounded-2xl border border-primary/5 p-4 mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          {/* Left: Week nav */}
-          <div className="flex items-center gap-2">
+        <div className="bg-white rounded-2xl border border-primary/5 p-4 mb-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full lg:w-auto">
             <button onClick={prevWeek} className="p-2 rounded-lg border border-primary/10 text-primary/50 hover:text-primary hover:border-primary/30 transition-colors">
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>
             </button>
@@ -128,8 +152,24 @@ export default function MyReservations() {
             <span className="text-sm font-semibold text-primary ml-2">{weekLabel}</span>
           </div>
 
-          {/* Right: filters */}
-          <div className="flex items-center gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 w-full lg:w-auto">
+            <div className="flex gap-3 w-full">
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Enter your email"
+                className="w-full px-4 py-3 rounded-xl border border-primary/10 bg-light-input text-primary placeholder-primary/40 focus:outline-none focus:border-primary/30 transition-colors"
+              />
+              <button
+                type="button"
+                onClick={loadBookings}
+                className="px-4 py-3 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors"
+                disabled={loading}
+              >
+                {loading ? 'Loading...' : 'Load Bookings'}
+              </button>
+            </div>
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
@@ -139,6 +179,35 @@ export default function MyReservations() {
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
+          </div>
+        </div>
+
+        {error && (
+          <div className="mb-6 p-4 rounded-2xl border border-red-100 bg-red-50 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+          <div className="rounded-2xl border border-primary/5 bg-white p-4">
+            <p className="text-xs font-semibold uppercase text-primary/40">Approved</p>
+            <p className="mt-3 text-3xl font-bold text-green-600">{approvedCount}</p>
+            <p className="mt-2 text-sm text-primary/60">Confirmed bookings for your email.</p>
+          </div>
+          <div className="rounded-2xl border border-primary/5 bg-white p-4">
+            <p className="text-xs font-semibold uppercase text-primary/40">Pending</p>
+            <p className="mt-3 text-3xl font-bold text-amber-600">{pendingCount}</p>
+            <p className="mt-2 text-sm text-primary/60">Requests waiting for approval.</p>
+          </div>
+          <div className="rounded-2xl border border-primary/5 bg-white p-4">
+            <p className="text-xs font-semibold uppercase text-primary/40">Rejected</p>
+            <p className="mt-3 text-3xl font-bold text-red-600">{rejectedCount}</p>
+            <p className="mt-2 text-sm text-primary/60">Requests that were denied.</p>
+          </div>
+          <div className="rounded-2xl border border-primary/5 bg-white p-4">
+            <p className="text-xs font-semibold uppercase text-primary/40">Cancelled</p>
+            <p className="mt-3 text-3xl font-bold text-slate-600">{cancelledCount}</p>
+            <p className="mt-2 text-sm text-primary/60">Requests you cancelled or were voided.</p>
           </div>
         </div>
 

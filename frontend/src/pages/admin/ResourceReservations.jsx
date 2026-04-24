@@ -35,6 +35,10 @@ export default function ResourceReservations() {
           resource: res.resource,
           date: res.date,
           timeSlot: res.timeSlot,
+          startTime: res.startTime,
+          endTime: res.endTime,
+          purpose: res.purpose || '',
+          expectedAttendees: res.expectedAttendees || '',
           status: res.status || 'Pending', // Use status from backend
           rejectionReason: res.rejectionReason || '',
           requestedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
@@ -220,7 +224,7 @@ export default function ResourceReservations() {
                     </td>
                     <td className="px-5 py-3">
                       <div className="text-gray-800 whitespace-nowrap">{r.date}</div>
-                      <div className="text-xs text-gray-400">{r.timeSlot}</div>
+                      <div className="text-xs text-gray-400">{r.startTime ? `${r.startTime} - ${r.endTime}` : r.timeSlot}</div>
                     </td>
                     <td className="px-5 py-3">
                       <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusColor[r.status]}`}>
@@ -315,9 +319,20 @@ export default function ResourceReservations() {
                     <p className="text-sm font-medium text-gray-900">{selectedReservation.resource}</p>
                   </div>
                   <div className="bg-gray-50 rounded-lg p-3">
-                    <p className="text-xs text-gray-400">Date & Time</p>
+                    <p className="text-xs text-gray-400">Date</p>
                     <p className="text-sm font-medium text-gray-900">{selectedReservation.date}</p>
-                    <p className="text-xs text-gray-500">{selectedReservation.timeSlot}</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-3">
+                    <p className="text-xs text-gray-400">Time Range</p>
+                    <p className="text-sm font-medium text-gray-900">{selectedReservation.startTime ? `${selectedReservation.startTime} - ${selectedReservation.endTime}` : selectedReservation.timeSlot}</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-3">
+                    <p className="text-xs text-gray-400">Purpose</p>
+                    <p className="text-sm font-medium text-gray-900">{selectedReservation.purpose || 'Not specified'}</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-3">
+                    <p className="text-xs text-gray-400">Expected Attendees</p>
+                    <p className="text-sm font-medium text-gray-900">{selectedReservation.expectedAttendees || '—'}</p>
                   </div>
                   <div className="bg-gray-50 rounded-lg p-3">
                     <p className="text-xs text-gray-400">Requested At</p>

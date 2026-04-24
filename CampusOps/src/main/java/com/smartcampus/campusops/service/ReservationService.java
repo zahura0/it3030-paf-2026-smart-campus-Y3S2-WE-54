@@ -15,10 +15,16 @@ public class ReservationService {
     private ReservationRepository reservationRepository;
 
     public Reservation createReservation(Reservation reservation) {
-        // Check for double booking
-        if (reservationRepository.existsByResourceAndDateAndTimeSlot(
-                reservation.getResource(), reservation.getDate(), reservation.getTimeSlot())) {
-            throw new IllegalArgumentException("This resource is already booked for the selected date and time slot.");
+        if (reservation.getStartTime() == null || reservation.getEndTime() == null) {
+            throw new IllegalArgumentException("Start time and end time are required.");
+        }
+        if (!reservation.getStartTime().isBefore(reservation.getEndTime())) {
+            throw new IllegalArgumentException("End time must be after start time.");
+        }
+        // Check for overlapping booking for the same resource and date
+        if (reservationRepository.existsOverlappingReservation(
+                reservation.getResource(), reservation.getDate(), reservation.getStartTime(), reservation.getEndTime())) {
+            throw new IllegalArgumentException("This resource is already booked for the selected date and time range.");
         }
         return reservationRepository.save(reservation);
     }
