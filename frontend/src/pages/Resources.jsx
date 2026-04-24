@@ -8,6 +8,7 @@ import computerImg from '../assets/categories/computer.png'
 import labImg from '../assets/categories/lab.webp'
 import sportsImg from '../assets/categories/sports.webp'
 
+// Mock data for categories and resources 
 const categories = [
   {
     name: 'Lecture Halls & Rooms',
@@ -51,7 +52,7 @@ const categories = [
       { id: 'AV-007', name: 'Tripod Stand', building: 'Media Room', floor: '-', capacity: null, status: 'Available' },
     ],
   },
-  {
+  { 
     name: 'Lab Equipment',
     image: labImg,
     accent: 'from-cyan-500 to-teal-600',
@@ -89,20 +90,20 @@ const categories = [
     ],
   },
 ]
-
+// Status badge styles
 const statusStyle = {
   Available: 'bg-green-50 text-green-700 border-green-200',
   Booked: 'bg-red-50 text-red-700 border-red-200',
   Maintenance: 'bg-gray-100 text-gray-500 border-gray-200',
 }
-
+// Main component
 export default function Resources() {
   const [activeCategory, setActiveCategory] = useState(null)
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('All')
 
   const activeCat = categories.find((c) => c.name === activeCategory)
-
+// Filter items based on search and status
   const filteredItems = activeCat
     ? activeCat.items.filter((item) => {
         const q = search.toLowerCase()

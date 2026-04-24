@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-
+// Mock data for facilities
 const sampleFacilities = [
   { id: 'FAC-001', name: 'Main Academic Building', type: 'Academic', floors: 4, location: 'Block A, North Campus', resources: 18, status: 'Operational', amenities: ['Wi-Fi', 'CCTV', 'Air Conditioning', 'Elevator'], image: 'main_building.jpg' },
   { id: 'FAC-002', name: 'Computing Faculty Building', type: 'Academic', floors: 3, location: 'Block B, North Campus', resources: 12, status: 'Operational', amenities: ['Wi-Fi', 'CCTV', 'Server Room', 'Air Conditioning'], image: 'computing_building.jpg' },
@@ -8,7 +8,7 @@ const sampleFacilities = [
   { id: 'FAC-005', name: 'Student Center', type: 'Common', floors: 2, location: 'Central Campus', resources: 6, status: 'Operational', amenities: ['Wi-Fi', 'Cafeteria', 'Lounge', 'ATM'], image: 'student_center.jpg' },
   { id: 'FAC-006', name: 'Library & Research Hub', type: 'Library', floors: 3, location: 'Block A, Central Campus', resources: 10, status: 'Operational', amenities: ['Wi-Fi', 'Silent Zones', 'CCTV', 'Study Rooms', 'Printers'], image: 'library.jpg' },
 ]
-
+// API endpoints
 const API_BASE_URL = 'http://localhost:8080/api/resources'
 const FACILITIES_API_BASE_URL = 'http://localhost:8080/api/facilities'
 
@@ -20,6 +20,7 @@ const facilityOptions = [
   'Main Academic Building',
   'Engineering Building',
 ]
+
 const facultyOptions = [
   'Faculty of Computing',
   'Faculty of Business',
@@ -28,7 +29,7 @@ const facultyOptions = [
   'Faculty of Architecture',
 ]
 
-const statusColor = {
+const statusColor = {// Status badge styles
   Available: 'bg-green-50 text-green-700 border-green-200',
   'In Use': 'bg-blue-50 text-blue-700 border-blue-200',
   Maintenance: 'bg-red-50 text-red-700 border-red-200',

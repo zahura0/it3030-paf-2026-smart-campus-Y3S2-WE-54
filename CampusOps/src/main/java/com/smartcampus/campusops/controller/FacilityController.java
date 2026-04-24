@@ -63,10 +63,16 @@ public class FacilityController {
 
         try {
             Map<String, Object> uploadResult = cloudinary.uploader().upload(photo.getBytes(), Map.of());
-            String secureUrl = String.valueOf(uploadResult.get("secure_url"));
+            Object uploadedUrl = uploadResult.get("secure_url");
+            if (uploadedUrl == null) {
+                uploadedUrl = uploadResult.get("url");
+            }
+            if (uploadedUrl == null) {
+                throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Cloudinary upload did not return a URL");
+            }
 
             Map<String, String> response = new LinkedHashMap<>();
-            response.put("pictureUrl", secureUrl);
+            response.put("pictureUrl", uploadedUrl.toString());
             return ResponseEntity.ok(response);
         } catch (IOException ex) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to upload photo");
