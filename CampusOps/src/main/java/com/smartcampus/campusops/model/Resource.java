@@ -16,28 +16,28 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 @Entity
-@Table(name = "resources")
+@Table(name = "resources") // Maps this class to the "resources" table in the database
 public class Resource {
 
-    public enum ResourceType {
+    public enum ResourceType { // Enum for resource types
         ROOM,
         LAB,
         EQUIPMENT,
         LECTURE_HALL
     }
 
-    public enum ResourceStatus {
+    public enum ResourceStatus { // Enum for resource statuses
         AVAILABLE,
         IN_USE,
         MAINTENANCE
     }
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = GenerationType.IDENTITY) // Auto-generates the ID
     private Long id;
 
     @NotBlank(message = "Resource ID is required")
-    @Pattern(regexp = "^\\d{4}$", message = "ID must be exactly 4 digits")
+    @Pattern(regexp = "^\\d{4}$", message = "ID must be exactly 4 digits") // Validates that the ID is exactly 4 digits
     @Column(nullable = false, unique = true, length = 4)
     private String resourceId;
 
@@ -47,27 +47,27 @@ public class Resource {
     @Column(nullable = false, length = 50)
     private String resource;
 
-    @NotBlank(message = "Facility is required")
+    @NotBlank(message = "Facility is required") // Validates that the facility is not blank
     @Size(min = 2, max = 100, message = "Facility must be between 2 and 100 characters")
     @Column(nullable = false, length = 100)
     private String facility;
 
-    @NotBlank(message = "Floor is required")
+    @NotBlank(message = "Floor is required") // Validates that the floor is not blank
     @Pattern(regexp = "^(?:[3-9]|1[0-4])$", message = "Floor must be between 3 and 14")
     @Column(nullable = false, length = 50)
     private String floor;
 
-    @NotNull(message = "Type is required")
+    @NotNull(message = "Type is required") // Validates that the type is not null
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ResourceType type;
 
-    @NotBlank(message = "Faculty is required")
+    @NotBlank(message = "Faculty is required") // Validates that the faculty is not blank
     @Size(min = 2, max = 100, message = "Faculty must be between 2 and 100 characters")
     @Column(nullable = false, length = 100)
     private String faculty;
 
-    @NotNull(message = "Capacity is required")
+    @NotNull(message = "Capacity is required") // Validates that the capacity is not null
     @Min(value = 1, message = "Capacity must be at least 1")
     @Max(value = 200, message = "Capacity must be at most 200")
     @Column(nullable = false)
@@ -77,7 +77,9 @@ public class Resource {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ResourceStatus status;
-
+ 
+    // Getters and Setters
+    // Used to access private variables and modify them as needed
     public Long getId() {
         return id;
     }
