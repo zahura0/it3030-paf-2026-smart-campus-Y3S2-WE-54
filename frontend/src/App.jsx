@@ -19,6 +19,7 @@ import TechnicianLayout from './layouts/TechnicianLayout'
 import TechnicianDashboard from './pages/technician/TechnicianDashboard'
 import MyAssignedTickets from './pages/technician/MyAssignedTickets'
 import TechnicianSchedule from './pages/technician/TechnicianSchedule'
+import ReportTicket from './pages/ReportTicket'
 
 function App() {
   return (
@@ -31,6 +32,7 @@ function App() {
         <Route path="/resources" element={<Resources />} />
         <Route path="/reserve" element={<ReservationForm />} />
         <Route path="/reservations" element={<MyReservations />} />
+        <Route path="/report-incident" element={<ReportTicket />} />
       </Route>
 
       {/* Admin layout with sidebar */}

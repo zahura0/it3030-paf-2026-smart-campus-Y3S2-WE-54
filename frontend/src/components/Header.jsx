@@ -5,6 +5,7 @@ const navLinks = [
   { to: '/home', label: 'Home' },
   { to: '/resources', label: 'Resources' },
   { to: '/reservations', label: 'Reservation Calendar' },
+  { to: '/report-incident', label: 'Report Issue' },
 ]
 
 export default function Header() {
