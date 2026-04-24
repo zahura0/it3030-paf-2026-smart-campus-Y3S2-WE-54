@@ -5,12 +5,14 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @Entity
 @JsonIgnoreProperties(ignoreUnknown = true)
+@Table(name = "user", uniqueConstraints = @UniqueConstraint(columnNames = "studentEmail"))
 public class User {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     private String fullName;
+    @Column(unique = true)
     private String studentEmail;
     private String studentId;
     private String contactNumber;
@@ -18,6 +20,9 @@ public class User {
     private String programme;
     private String password;
     private String idCardUrl;
+    private String role;
+    private String applicationStatus;
+    private String accountStatus;
 
     // Getters and setters
     public Long getId() { return id; }
@@ -38,4 +43,10 @@ public class User {
     public void setPassword(String password) { this.password = password; }
     public String getIdCardUrl() { return idCardUrl; }
     public void setIdCardUrl(String idCardUrl) { this.idCardUrl = idCardUrl; }
+    public String getRole() { return role; }
+    public void setRole(String role) { this.role = role; }
+    public String getApplicationStatus() { return applicationStatus; }
+    public void setApplicationStatus(String applicationStatus) { this.applicationStatus = applicationStatus; }
+    public String getAccountStatus() { return accountStatus; }
+    public void setAccountStatus(String accountStatus) { this.accountStatus = accountStatus; }
 }

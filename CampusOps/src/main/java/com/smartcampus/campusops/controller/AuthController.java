@@ -1,5 +1,6 @@
 package com.smartcampus.campusops.controller;
 
+import com.smartcampus.campusops.security.JwtUtil;
 import com.smartcampus.campusops.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -7,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -15,6 +17,9 @@ public class AuthController {
     private static final Logger logger = LoggerFactory.getLogger(AuthController.class);
     @Autowired
     private UserService userService;
+
+    @Autowired
+    private JwtUtil jwtUtil;
 
     @PostMapping("/signup")
     public ResponseEntity<?> signup(
@@ -33,12 +38,38 @@ public class AuthController {
     }
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest) {
-        var user = userService.login(loginRequest.getEmail(), loginRequest.getPassword());
-        if (user != null) {
-            return ResponseEntity.ok(user);
-        } else {
-            return ResponseEntity.status(401).body("Invalid credentials");
+        var loginResult = userService.authenticate(loginRequest.getEmail(), loginRequest.getPassword());
+        var user = loginResult.user();
+
+        if (loginResult.status() == UserService.LoginStatus.SUCCESS && user != null) {
+            String token = jwtUtil.generateToken(user.getStudentEmail());
+            return ResponseEntity.ok(Map.of(
+                "token", token,
+                "user", Map.ofEntries(
+                    Map.entry("id", user.getId()),
+                    Map.entry("fullName", user.getFullName()),
+                    Map.entry("studentEmail", user.getStudentEmail()),
+                    Map.entry("studentId", user.getStudentId() != null ? user.getStudentId() : ""),
+                    Map.entry("faculty", user.getFaculty() != null ? user.getFaculty() : ""),
+                    Map.entry("programme", user.getProgramme() != null ? user.getProgramme() : ""),
+                    Map.entry("contactNumber", user.getContactNumber() != null ? user.getContactNumber() : ""),
+                    Map.entry("idCardUrl", user.getIdCardUrl() != null ? user.getIdCardUrl() : ""),
+                    Map.entry("role", user.getRole() != null ? user.getRole() : "STUDENT"),
+                    Map.entry("applicationStatus", user.getApplicationStatus() != null ? user.getApplicationStatus() : "PENDING"),
+                    Map.entry("accountStatus", user.getAccountStatus() != null ? user.getAccountStatus() : "PENDING")
+                )
+            ));
         }
+
+        if (loginResult.status() == UserService.LoginStatus.PENDING_APPROVAL) {
+            return ResponseEntity.status(403).body("Your account is pending admin approval.");
+        }
+
+        if (loginResult.status() == UserService.LoginStatus.ACCOUNT_INACTIVE) {
+            return ResponseEntity.status(403).body("Your account is not active. Please contact admin.");
+        }
+
+        return ResponseEntity.status(401).body("Invalid credentials");
     }
 
     public static class LoginRequest {
