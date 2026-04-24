@@ -24,13 +24,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+// Allow frontend requests from any origin 
 @RestController
 @RequestMapping("/api/facilities")
 @CrossOrigin(origins = "*")
 public class FacilityController {
 
+    // Repository object for DB operations 
     private final FacilityRepository facilityRepository;
-    private final Cloudinary cloudinary;
+    private final Cloudinary cloudinary; // Cloudinary object for image upload
 
     public FacilityController(FacilityRepository facilityRepository, Cloudinary cloudinary) {
         this.facilityRepository = facilityRepository;
@@ -39,16 +41,17 @@ public class FacilityController {
 
     @GetMapping
     public List<Facility> getAllFacilities() {
-        return facilityRepository.findAll();
+        return facilityRepository.findAll(); // Return all facility records from database
     }
 
+    // Create a new facility record in the database
     @PostMapping
     public ResponseEntity<Facility> createFacility(@Valid @RequestBody Facility facility) {
         Facility saved = facilityRepository.save(facility);
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
-    @PostMapping("/upload-photo")
+    @PostMapping("/upload-photo") // UPLOAD FACILITY PHOTO
     public ResponseEntity<Map<String, String>> uploadFacilityPhoto(@RequestParam("photo") MultipartFile photo) {
         if (photo == null || photo.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Photo is required");
@@ -70,7 +73,7 @@ public class FacilityController {
         }
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/{id}") // UPDATE FACILITY
     public ResponseEntity<Facility> updateFacility(@PathVariable Long id, @Valid @RequestBody Facility facility) {
         if (!facilityRepository.existsById(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Facility not found");
@@ -80,7 +83,7 @@ public class FacilityController {
         return ResponseEntity.ok(saved);
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id}") // DELETE FACILITY
     public ResponseEntity<Void> deleteFacility(@PathVariable Long id) {
         if (!facilityRepository.existsById(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Facility not found");

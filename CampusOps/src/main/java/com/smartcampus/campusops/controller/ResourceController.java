@@ -21,7 +21,7 @@ import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/resources")
-@CrossOrigin(origins = "*")
+@CrossOrigin(origins = "*") //Allows frontend (React/Angular/etc.) to access backend.
 public class ResourceController {
 
     private final ResourceRepository resourceRepository;
@@ -31,20 +31,20 @@ public class ResourceController {
     }
 
     @GetMapping
-    public List<Resource> getAllResources() {
-        return resourceRepository.findAll();
+    public List<Resource> getAllResources() { // GET All Resources
+        return resourceRepository.findAll(); // Returns a list of all resources in the database.
     }
 
-    @PostMapping
-    public ResponseEntity<Resource> createResource(@Valid @RequestBody Resource resource) {
-        if (resourceRepository.existsByResourceId(resource.getResourceId())) {
+    @PostMapping // POST Create Resource
+    public ResponseEntity<Resource> createResource(@Valid @RequestBody Resource resource) { 
+        if (resourceRepository.existsByResourceId(resource.getResourceId())) { //Duplicate Check 
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Resource ID already exists");
         }
-        Resource saved = resourceRepository.save(resource);
+        Resource saved = resourceRepository.save(resource); // Save Data
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/{id}") // PUT Update Resource
     public ResponseEntity<Resource> updateResource(@PathVariable Long id, @Valid @RequestBody Resource resource) {
         Resource existing = resourceRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Resource not found"));
@@ -59,7 +59,7 @@ public class ResourceController {
         return ResponseEntity.ok(saved);
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id}") // DELETE Resource
     public ResponseEntity<Void> deleteResource(@PathVariable Long id) {
         if (!resourceRepository.existsById(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Resource not found");
