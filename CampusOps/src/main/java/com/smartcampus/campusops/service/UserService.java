@@ -19,6 +19,7 @@ public class UserService {
 
     public User registerUser(User user, MultipartFile idCardImage) throws IOException {
         // Upload image to Cloudinary
+        @SuppressWarnings("unchecked")
         Map<String, Object> uploadResult = cloudinary.uploader().upload(idCardImage.getBytes(), Map.of());
         String imageUrl = uploadResult.get("secure_url").toString();
         user.setIdCardUrl(imageUrl);

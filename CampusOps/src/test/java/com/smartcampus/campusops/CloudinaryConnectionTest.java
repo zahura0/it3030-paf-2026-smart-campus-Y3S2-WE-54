@@ -18,6 +18,7 @@ public class CloudinaryConnectionTest {
     @Autowired
     private Cloudinary cloudinary;
 
+    @SuppressWarnings("unchecked")
     @Test
     void testCloudinaryConnection() throws Exception {
         // Upload a small dummy file (as a base64 string)
