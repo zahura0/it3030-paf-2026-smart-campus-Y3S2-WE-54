@@ -3,15 +3,6 @@ import { useLocation, Link } from 'react-router-dom'
 import { apiUrl } from '../utils/api'
 import { getStoredUser } from '../utils/authSession'
 
-const timeSlots = [
-  '08:00 - 10:00',
-  '10:00 - 12:00',
-  '12:00 - 14:00',
-  '14:00 - 16:00',
-  '16:00 - 18:00',
-  '18:00 - 20:00',
-]
-
 export default function ReservationForm() {
   const location = useLocation()
   const resource = location.state?.resource || ''
@@ -22,10 +13,14 @@ export default function ReservationForm() {
     email: '',
     resource: resource,
     date: '',
-    timeSlot: ''
+    startTime: '08:00',
+    endTime: '10:00',
+    purpose: '',
+    expectedAttendees: 1,
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
 
   useEffect(() => {
     const user = getStoredUser()
@@ -51,6 +46,19 @@ export default function ReservationForm() {
     e.preventDefault()
     setIsSubmitting(true)
     setMessage('')
+    setError('')
+
+    if (!formData.date || !formData.startTime || !formData.endTime || !formData.purpose || !formData.expectedAttendees) {
+      setError('Please complete all booking details.')
+      setIsSubmitting(false)
+      return
+    }
+
+    if (formData.startTime >= formData.endTime) {
+      setError('End time must be after start time.')
+      setIsSubmitting(false)
+      return
+    }
 
     try {
       const response = await fetch(apiUrl('/api/reservations'), {
@@ -63,7 +71,11 @@ export default function ReservationForm() {
           email: formData.email,
           resource: formData.resource,
           date: formData.date,
-          timeSlot: formData.timeSlot
+          timeSlot: `${formData.startTime} - ${formData.endTime}`,
+          startTime: formData.startTime,
+          endTime: formData.endTime,
+          purpose: formData.purpose,
+          expectedAttendees: Number(formData.expectedAttendees),
         }),
       })
 
@@ -73,11 +85,14 @@ export default function ReservationForm() {
           ...prev,
           resource: resource,
           date: '',
-          timeSlot: ''
+          startTime: '08:00',
+          endTime: '10:00',
+          purpose: '',
+          expectedAttendees: 1,
         }))
       } else {
-        const error = await response.text()
-        setMessage(error || 'Failed to create reservation.')
+        const errorText = await response.text()
+        setMessage(errorText || 'Failed to create reservation.')
       }
     } catch {
       setMessage('Network error. Please try again.')
@@ -171,24 +186,75 @@ export default function ReservationForm() {
               />
             </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="startTime" className="block text-sm font-medium text-primary mb-2">
+                  Start Time *
+                </label>
+                <input
+                  type="time"
+                  id="startTime"
+                  name="startTime"
+                  value={formData.startTime}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-4 py-3 rounded-xl border border-primary/10 bg-light-input text-primary focus:outline-none focus:border-primary/30 transition-colors"
+                />
+              </div>
+              <div>
+                <label htmlFor="endTime" className="block text-sm font-medium text-primary mb-2">
+                  End Time *
+                </label>
+                <input
+                  type="time"
+                  id="endTime"
+                  name="endTime"
+                  value={formData.endTime}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-4 py-3 rounded-xl border border-primary/10 bg-light-input text-primary focus:outline-none focus:border-primary/30 transition-colors"
+                />
+              </div>
+            </div>
+
             <div>
-              <label htmlFor="timeSlot" className="block text-sm font-medium text-primary mb-2">
-                Time Slot *
+              <label htmlFor="purpose" className="block text-sm font-medium text-primary mb-2">
+                Purpose *
               </label>
-              <select
-                id="timeSlot"
-                name="timeSlot"
-                value={formData.timeSlot}
+              <textarea
+                id="purpose"
+                name="purpose"
+                value={formData.purpose}
                 onChange={handleChange}
+                rows={4}
+                required
+                className="w-full px-4 py-3 rounded-xl border border-primary/10 bg-light-input text-primary placeholder-primary/30 focus:outline-none focus:border-primary/30 transition-colors"
+                placeholder="Describe why you need this resource"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="expectedAttendees" className="block text-sm font-medium text-primary mb-2">
+                Expected Attendees *
+              </label>
+              <input
+                type="number"
+                id="expectedAttendees"
+                name="expectedAttendees"
+                value={formData.expectedAttendees}
+                onChange={handleChange}
+                min={1}
                 required
                 className="w-full px-4 py-3 rounded-xl border border-primary/10 bg-light-input text-primary focus:outline-none focus:border-primary/30 transition-colors"
-              >
-                <option value="">Select a time slot</option>
-                {timeSlots.map((slot) => (
-                  <option key={slot} value={slot}>{slot}</option>
-                ))}
-              </select>
+                placeholder="Number of expected attendees"
+              />
             </div>
+
+            {error && (
+              <div className="p-4 rounded-xl text-sm font-medium bg-red-50 text-red-700 border border-red-200">
+                {error}
+              </div>
+            )}
 
             {message && (
               <div className={`p-4 rounded-xl text-sm font-medium ${

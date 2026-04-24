@@ -13,6 +13,8 @@ export default function ResourceReservations() {
   const [filterStatus, setFilterStatus] = useState('All')
   const [reservations, setReservations] = useState([])
   const [selectedReservation, setSelectedReservation] = useState(null)
+  const [rejectTarget, setRejectTarget] = useState(null)
+  const [rejectReason, setRejectReason] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -25,15 +27,20 @@ export default function ResourceReservations() {
       const response = await fetch('http://localhost:8080/api/reservations')
       if (response.ok) {
         const data = await response.json()
-        // Map reservations to display format
-        const mappedReservations = data.map((res, index) => ({
+        // Map reservations to display format with status from backend
+        const mappedReservations = data.map((res) => ({
           id: res.bookingId,
           fullName: res.fullName,
           email: res.email,
           resource: res.resource,
           date: res.date,
           timeSlot: res.timeSlot,
-          status: index % 3 === 0 ? 'Pending' : 'Approved', // Vary statuses for demonstration
+          startTime: res.startTime,
+          endTime: res.endTime,
+          purpose: res.purpose || '',
+          expectedAttendees: res.expectedAttendees || '',
+          status: res.status || 'Pending', // Use status from backend
+          rejectionReason: res.rejectionReason || '',
           requestedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
         }))
         setReservations(mappedReservations)
@@ -48,17 +55,26 @@ export default function ResourceReservations() {
     }
   }
 
-  const handleStatusChange = async (id, newStatus) => {
-    updateReservationStatus(id, newStatus)
-    // Optionally call backend to persist the change
+  const handleStatusChange = async (id, newStatus, reason = '') => {
+    updateReservationStatus(id, newStatus, reason)
+    // Call backend to persist the change
     try {
-      await fetch(`http://localhost:8080/api/reservations/${id}/status`, {
+      const response = await fetch(`http://localhost:8080/api/reservations/${id}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({ status: newStatus, reason }),
       })
+      if (!response.ok) {
+        console.error('Error updating reservation status:', response.statusText)
+        setError('Failed to update reservation status')
+        // Revert the local change
+        fetchReservations()
+      }
     } catch (err) {
       console.error('Error updating reservation status:', err)
+      setError('Network error while updating status')
+      // Revert the local change
+      fetchReservations()
     }
   }
 
@@ -73,9 +89,9 @@ export default function ResourceReservations() {
     return matchSearch && matchStatus
   })
 
-  const updateReservationStatus = (id, newStatus) => {
-    setReservations(reservations.map((r) => (r.id === id ? { ...r, status: newStatus } : r)))
-    if (selectedReservation?.id === id) setSelectedReservation({ ...selectedReservation, status: newStatus })
+  const updateReservationStatus = (id, newStatus, reason = '') => {
+    setReservations(reservations.map((r) => (r.id === id ? { ...r, status: newStatus, rejectionReason: newStatus === 'Rejected' ? reason : '' } : r)))
+    if (selectedReservation?.id === id) setSelectedReservation({ ...selectedReservation, status: newStatus, rejectionReason: newStatus === 'Rejected' ? reason : '' })
   }
 
   const approvedCount = reservations.filter((r) => r.status === 'Approved').length
@@ -208,7 +224,7 @@ export default function ResourceReservations() {
                     </td>
                     <td className="px-5 py-3">
                       <div className="text-gray-800 whitespace-nowrap">{r.date}</div>
-                      <div className="text-xs text-gray-400">{r.timeSlot}</div>
+                      <div className="text-xs text-gray-400">{r.startTime ? `${r.startTime} - ${r.endTime}` : r.timeSlot}</div>
                     </td>
                     <td className="px-5 py-3">
                       <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusColor[r.status]}`}>
@@ -235,7 +251,10 @@ export default function ResourceReservations() {
                         )}
                         {r.status !== 'Rejected' && r.status !== 'Approved' && (
                           <button
-                            onClick={() => handleStatusChange(r.id, 'Rejected')}
+                            onClick={() => {
+                              setRejectTarget(r)
+                              setRejectReason('')
+                            }}
                             className="px-2.5 py-1 rounded-lg text-xs font-medium bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
                             title="Reject this reservation"
                           >
@@ -300,9 +319,20 @@ export default function ResourceReservations() {
                     <p className="text-sm font-medium text-gray-900">{selectedReservation.resource}</p>
                   </div>
                   <div className="bg-gray-50 rounded-lg p-3">
-                    <p className="text-xs text-gray-400">Date & Time</p>
+                    <p className="text-xs text-gray-400">Date</p>
                     <p className="text-sm font-medium text-gray-900">{selectedReservation.date}</p>
-                    <p className="text-xs text-gray-500">{selectedReservation.timeSlot}</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-3">
+                    <p className="text-xs text-gray-400">Time Range</p>
+                    <p className="text-sm font-medium text-gray-900">{selectedReservation.startTime ? `${selectedReservation.startTime} - ${selectedReservation.endTime}` : selectedReservation.timeSlot}</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-3">
+                    <p className="text-xs text-gray-400">Purpose</p>
+                    <p className="text-sm font-medium text-gray-900">{selectedReservation.purpose || 'Not specified'}</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-lg p-3">
+                    <p className="text-xs text-gray-400">Expected Attendees</p>
+                    <p className="text-sm font-medium text-gray-900">{selectedReservation.expectedAttendees || '—'}</p>
                   </div>
                   <div className="bg-gray-50 rounded-lg p-3">
                     <p className="text-xs text-gray-400">Requested At</p>
@@ -325,6 +355,12 @@ export default function ResourceReservations() {
                       <p className="text-sm font-medium text-gray-900">{selectedReservation.status}</p>
                     </div>
                   </div>
+                  {selectedReservation.rejectionReason && (
+                    <div className="bg-red-50 rounded-lg p-3 border border-red-100">
+                      <p className="text-xs text-red-400 uppercase tracking-wider mb-1">Rejection Reason</p>
+                      <p className="text-sm text-gray-900">{selectedReservation.rejectionReason}</p>
+                    </div>
+                  )}
                 </div>
               </div>
               {/* Actions */}
@@ -349,8 +385,8 @@ export default function ResourceReservations() {
                     </button>
                     <button 
                       onClick={() => {
-                        handleStatusChange(selectedReservation.id, 'Rejected')
-                        setSelectedReservation(null)
+                        setRejectTarget(selectedReservation)
+                        setRejectReason('')
                       }} 
                       className="px-4 py-2 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700 transition-colors flex items-center gap-2"
                     >
@@ -390,6 +426,59 @@ export default function ResourceReservations() {
                   Close
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {rejectTarget && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setRejectTarget(null)}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Reject Reservation</h2>
+                <p className="text-sm text-gray-500">Provide a rejection reason for this reservation.</p>
+              </div>
+              <button onClick={() => setRejectTarget(null)} className="text-gray-400 hover:text-gray-600">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+              </button>
+            </div>
+            <div className="space-y-4">
+              <div className="rounded-xl border border-red-100 bg-red-50 p-4">
+                <p className="text-sm font-medium text-red-700">Reservation</p>
+                <p className="text-sm text-gray-700">{rejectTarget.resource} on {rejectTarget.date} at {rejectTarget.timeSlot}</p>
+                <p className="text-sm text-gray-500 mt-1">Requested by {rejectTarget.fullName}</p>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Rejection Reason</label>
+                <textarea
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  rows={4}
+                  placeholder="Enter the reason for rejecting this booking..."
+                  className="w-full rounded-xl border border-gray-200 p-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-red-200"
+                />
+              </div>
+            </div>
+            <div className="mt-5 flex items-center justify-end gap-3">
+              <button
+                onClick={() => setRejectTarget(null)}
+                className="px-4 py-2 rounded-lg border border-gray-200 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  handleStatusChange(rejectTarget.id, 'Rejected', rejectReason.trim())
+                  setRejectTarget(null)
+                  if (selectedReservation?.id === rejectTarget.id) {
+                    setSelectedReservation({ ...selectedReservation, status: 'Rejected', rejectionReason: rejectReason.trim() })
+                  }
+                }}
+                className="px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700"
+              >
+                Confirm Reject
+              </button>
             </div>
           </div>
         </div>
