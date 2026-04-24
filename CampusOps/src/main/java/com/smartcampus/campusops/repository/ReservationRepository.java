@@ -31,4 +31,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     // Find reservations by resource
     List<Reservation> findByResource(String resource);
+
+    // Find reservations by email ordered by date then time
+    List<Reservation> findByEmailOrderByDateAscTimeSlotAsc(String email);
 }

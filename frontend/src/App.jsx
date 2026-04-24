@@ -5,6 +5,7 @@ import Home from './pages/Home'
 import Resources from './pages/Resources'
 import ReservationForm from './pages/ReservationForm'
 import MyReservations from './pages/MyReservations'
+import MyIncidents from './pages/MyIncidents'
 import MainLayout from './layouts/MainLayout'
 import AdminLayout from './layouts/AdminLayout'
 import Dashboard from './pages/admin/Dashboard'
@@ -16,12 +17,19 @@ import ResourceReservations from './pages/admin/ResourceReservations'
 import Notifications from './pages/admin/Notifications'
 import RoleManagement from './pages/admin/RoleManagement'
 import AppSettings from './pages/admin/AppSettings'
+import UserProfile from './pages/UserProfile'
 import TechnicianLayout from './layouts/TechnicianLayout'
 import TechnicianDashboard from './pages/technician/TechnicianDashboard'
 import MyAssignedTickets from './pages/technician/MyAssignedTickets'
 import TechnicianSchedule from './pages/technician/TechnicianSchedule'
+import IncidentManagement from './pages/technician/IncidentManagement'
+import ProtectedRoute from './components/ProtectedRoute.jsx'
+import { useAuth } from './context/AuthContext.jsx'
+import { getDefaultRouteForRole } from './utils/auth.js'
 
 function App() {
+  const { user } = useAuth()
+
   return (
     <Routes>
       {/* Main layout with header & footer */}
@@ -32,10 +40,19 @@ function App() {
         <Route path="/resources" element={<Resources />} />
         <Route path="/reserve" element={<ReservationForm />} />
         <Route path="/reservations" element={<MyReservations />} />
+        <Route path="/incidents" element={<MyIncidents />} />
+        <Route path="/profile" element={<UserProfile />} />
       </Route>
 
       {/* Admin layout with sidebar */}
-      <Route path="/admin" element={<AdminLayout />}>
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute allowedRoles={['ADMIN']}>
+            <AdminLayout />
+          </ProtectedRoute>
+        }
+      >
         <Route index element={<Dashboard />} />
         <Route path="resources" element={<ManageResources />} />
         <Route path="bookings" element={<BookingManagement />} />
@@ -48,12 +65,21 @@ function App() {
       </Route>
 
       {/* Technician layout */}
-      <Route path="/technician" element={<TechnicianLayout />}>
+      <Route
+        path="/technician"
+        element={
+          <ProtectedRoute allowedRoles={['TECHNICIAN']}>
+            <TechnicianLayout />
+          </ProtectedRoute>
+        }
+      >
         <Route index element={<TechnicianDashboard />} />
         <Route path="tickets" element={<MyAssignedTickets />} />
         <Route path="schedule" element={<TechnicianSchedule />} />
+        <Route path="/technician/incidents" element={<IncidentManagement />} />
       </Route>
 
+      <Route path="/" element={<Navigate to={getDefaultRouteForRole(user?.role)} replace />} />
       <Route path="*" element={<Navigate to="/home" replace />} />
     </Routes>
   )

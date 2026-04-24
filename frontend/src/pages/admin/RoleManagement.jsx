@@ -1,20 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import toast from 'react-hot-toast'
+import { useAuth } from '../../context/AuthContext.jsx'
+import { apiFetch } from '../../utils/api.js'
+import { normalizeRole, toRoleLabel, toStatusLabel } from '../../utils/auth.js'
 
-const sampleUsers = [
-  { id: 1, name: 'Admin User', email: 'admin@campus.edu', role: 'Admin', authProvider: 'Local', status: 'Active', lastLogin: '2026-04-08 09:00' },
-  { id: 2, name: 'Kasun Perera', email: 'kasun.perera@campus.edu', role: 'Student', authProvider: 'Google OAuth', status: 'Active', lastLogin: '2026-04-08 08:30' },
-  { id: 3, name: 'Nimali Fernando', email: 'nimali.fernando@campus.edu', role: 'Student', authProvider: 'Google OAuth', status: 'Active', lastLogin: '2026-04-07 14:20' },
-  { id: 4, name: 'Ruwan Jayasekara', email: 'ruwan.j@campus.edu', role: 'Technician', authProvider: 'Local', status: 'Active', lastLogin: '2026-04-08 08:15' },
-  { id: 5, name: 'Tharindu Silva', email: 'tharindu.silva@campus.edu', role: 'Student', authProvider: 'Google OAuth', status: 'Active', lastLogin: '2026-04-07 16:30' },
-  { id: 6, name: 'Dilini Jayawardena', email: 'dilini.j@campus.edu', role: 'Student', authProvider: 'Local', status: 'Suspended', lastLogin: '2026-04-02 12:00' },
-  { id: 7, name: 'Chamara Peris', email: 'chamara.p@campus.edu', role: 'Technician', authProvider: 'Local', status: 'Active', lastLogin: '2026-04-07 09:30' },
-  { id: 8, name: 'Sachini Wijesinghe', email: 'sachini.w@campus.edu', role: 'Student', authProvider: 'Google OAuth', status: 'Active', lastLogin: '2026-04-08 10:45' },
-]
-
-const roles = [
-  { name: 'Admin', description: 'Full system access, user management, resource management, all settings', permissions: ['All'], count: 1, color: 'bg-red-50 text-red-700 border-red-200' },
-  { name: 'Technician', description: 'View assigned incidents, update repair status, add technician notes', permissions: ['View Assigned Incidents', 'Update Incident Status', 'Add Technician Notes'], count: 2, color: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
-  { name: 'Student', description: 'Book resources, report incidents, view own bookings and notifications', permissions: ['Book Resources', 'Report Incidents', 'View Own Bookings', 'View Notifications'], count: 5, color: 'bg-green-50 text-green-700 border-green-200' },
+const roleTemplates = [
+  { name: 'Admin', description: 'Full system access, user management, resource management, all settings', permissions: ['All'], color: 'bg-red-50 text-red-700 border-red-200' },
+  { name: 'Technician', description: 'View assigned incidents, update repair status, add technician notes', permissions: ['View Assigned Incidents', 'Update Incident Status', 'Add Technician Notes'], color: 'bg-cyan-50 text-cyan-700 border-cyan-200' },
+  { name: 'Student', description: 'Book resources, report incidents, view own bookings and notifications', permissions: ['Book Resources', 'Report Incidents', 'View Own Bookings', 'View Notifications'], color: 'bg-green-50 text-green-700 border-green-200' },
 ]
 
 const roleColor = {
@@ -35,11 +28,66 @@ const statusStyle = {
 }
 
 export default function RoleManagement() {
+  const { token } = useAuth()
   const [activeTab, setActiveTab] = useState('users')
   const [search, setSearch] = useState('')
   const [filterRole, setFilterRole] = useState('All')
-  const [users, setUsers] = useState(sampleUsers)
+  const [users, setUsers] = useState([])
+  const [roleSummary, setRoleSummary] = useState({ ADMIN: 0, TECHNICIAN: 0, STUDENT: 0 })
+  const [loading, setLoading] = useState(true)
   const [selectedUser, setSelectedUser] = useState(null)
+
+  const roles = useMemo(
+    () => roleTemplates.map((role) => ({ ...role, count: roleSummary[normalizeRole(role.name)] || 0 })),
+    [roleSummary]
+  )
+
+  const fetchUsers = async () => {
+    const res = await apiFetch('/api/admin/users', { method: 'GET' }, token)
+    if (!res.ok) {
+      const err = await res.text()
+      throw new Error(err || 'Failed to load users')
+    }
+    const data = await res.json()
+    return (data || []).map((u) => ({
+      id: u.id,
+      name: u.fullName || 'Unknown',
+      email: u.studentEmail || '',
+      role: toRoleLabel(u.role),
+      authProvider: 'Local',
+      status: toStatusLabel(u.accountStatus),
+      lastLogin: '-',
+    }))
+  }
+
+  const fetchRoleSummary = async () => {
+    const res = await apiFetch('/api/admin/roles/summary', { method: 'GET' }, token)
+    if (!res.ok) {
+      const err = await res.text()
+      throw new Error(err || 'Failed to load role summary')
+    }
+    const data = await res.json()
+    setRoleSummary(data || { ADMIN: 0, TECHNICIAN: 0, STUDENT: 0 })
+  }
+
+  const loadData = async () => {
+    try {
+      setLoading(true)
+      const loadedUsers = await fetchUsers()
+      setUsers(loadedUsers)
+      await fetchRoleSummary()
+    } catch (err) {
+      toast.error(`Failed to load role data: ${err.message}`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (token) {
+      loadData()
+    }
+  }, [token])
 
   const filtered = users.filter((u) => {
     const q = search.toLowerCase()
@@ -50,15 +98,63 @@ export default function RoleManagement() {
     return matchSearch && matchRole
   })
 
-  const toggleUserStatus = (id) => {
-    setUsers(users.map((u) =>
-      u.id === id ? { ...u, status: u.status === 'Active' ? 'Suspended' : 'Active' } : u
-    ))
+  const toggleUserStatus = async (id) => {
+    const user = users.find((u) => u.id === id)
+    if (!user) return
+
+    const newStatus = user.status === 'Active' ? 'SUSPENDED' : 'ACTIVE'
+
+    try {
+      const res = await apiFetch(
+        `/api/admin/users/${id}/account-status`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ status: newStatus }),
+        },
+        token
+      )
+
+      if (!res.ok) {
+        const err = await res.text()
+        throw new Error(err || 'Failed to update status')
+      }
+
+      setUsers((prev) => prev.map((u) => (
+        u.id === id ? { ...u, status: newStatus === 'ACTIVE' ? 'Active' : 'Suspended' } : u
+      )))
+      if (selectedUser?.id === id) {
+        setSelectedUser((prev) => ({ ...prev, status: newStatus === 'ACTIVE' ? 'Active' : 'Suspended' }))
+      }
+      toast.success('User status updated')
+      fetchRoleSummary()
+    } catch (err) {
+      toast.error(`Failed to update status: ${err.message}`)
+    }
   }
 
-  const updateUserRole = (id, newRole) => {
-    setUsers(users.map((u) => (u.id === id ? { ...u, role: newRole } : u)))
-    if (selectedUser?.id === id) setSelectedUser({ ...selectedUser, role: newRole })
+  const updateUserRole = async (id, newRole) => {
+    try {
+      const res = await apiFetch(
+        `/api/admin/users/${id}/role`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ role: newRole.toUpperCase() }),
+        },
+        token
+      )
+
+      if (!res.ok) {
+        const err = await res.text()
+        throw new Error(err || 'Failed to update role')
+      }
+
+      setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role: newRole } : u)))
+      if (selectedUser?.id === id) setSelectedUser((prev) => ({ ...prev, role: newRole }))
+      toast.success('User role updated')
+      fetchRoleSummary()
+    } catch (err) {
+      toast.error(`Failed to update role: ${err.message}`)
+    }
   }
 
   return (
@@ -68,6 +164,12 @@ export default function RoleManagement() {
         <h1 className="text-2xl font-bold text-gray-900">Role & User Management</h1>
         <p className="text-gray-500 mt-1">Manage user roles, permissions, and authentication providers</p>
       </div>
+
+      {loading && (
+        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 text-sm text-gray-500">
+          Loading users and roles...
+        </div>
+      )}
 
       {/* Tab Switcher */}
       <div className="flex gap-1 bg-white rounded-xl border border-gray-200 p-1 w-fit">

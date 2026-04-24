@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { apiFetch } from '../../utils/api'
+import { useAuth } from '../../context/AuthContext'
 
 const technicians = [
   { id: 'TECH-001', name: 'Ruwan Jayasekara', specialty: 'IT Hardware' },
@@ -6,145 +8,36 @@ const technicians = [
   { id: 'TECH-003', name: 'Nimal Bandara', specialty: 'Furniture & Facilities' },
 ]
 
-const sampleIncidents = [
-  {
-    id: 1,
-    studentName: 'Kasun Perera',
-    studentId: 'IT20200145',
-    studentEmail: 'kasun.perera@campus.edu',
-    faculty: 'Faculty of Computing',
-    resourceId: 'RES-LAB-003',
-    resourceName: 'Computer Lab B – Workstation #12',
-    incidentType: 'Hardware Damage',
-    description: 'Monitor screen cracked after accidental impact. Screen shows distorted colors on the left half and is unusable for lab work.',
-    images: ['monitor_crack_1.jpg', 'monitor_crack_2.jpg'],
-    reportedDate: '2026-04-08',
-    severity: 'High',
-    status: 'Open',
-    assignedTechnician: null,
-    technicianNotes: [],
-  },
-  {
-    id: 2,
-    studentName: 'Nimali Fernando',
-    studentId: 'BM20200089',
-    studentEmail: 'nimali.fernando@campus.edu',
-    faculty: 'Faculty of Business',
-    resourceId: 'RES-ROOM-017',
-    resourceName: 'Seminar Room 4 – Projector',
-    incidentType: 'Equipment Malfunction',
-    description: 'Projector overheating and shutting down automatically after 10 minutes of use. Attempted restart 3 times with same result.',
-    images: ['projector_issue.jpg'],
-    reportedDate: '2026-04-07',
-    severity: 'Medium',
-    status: 'In Progress',
-    assignedTechnician: 'TECH-002',
-    technicianNotes: [
-      { date: '2026-04-07 15:00', author: 'Chamara Peris', note: 'Inspected projector. Air filter clogged with dust causing overheating. Ordered replacement filter.' },
-      { date: '2026-04-08 09:30', author: 'Chamara Peris', note: 'Replacement filter arrived. Scheduling cleaning and filter replacement for today afternoon.' },
-    ],
-  },
-  {
-    id: 3,
-    studentName: 'Tharindu Silva',
-    studentId: 'EN20200032',
-    studentEmail: 'tharindu.silva@campus.edu',
-    faculty: 'Faculty of Engineering',
-    resourceId: 'RES-LAB-008',
-    resourceName: 'Electronics Lab – Oscilloscope #5',
-    incidentType: 'Hardware Damage',
-    description: 'Oscilloscope probe tip is broken, BNC connector is loose and no longer clips into place properly.',
-    images: ['oscilloscope_damage.jpg', 'probe_broken.jpg'],
-    reportedDate: '2026-04-06',
-    severity: 'Low',
-    status: 'Resolved',
-    assignedTechnician: 'TECH-001',
-    technicianNotes: [
-      { date: '2026-04-06 14:00', author: 'Ruwan Jayasekara', note: 'Replaced BNC connector and probe tip. Tested with signal generator – working correctly.' },
-    ],
-  },
-  {
-    id: 4,
-    studentName: 'Dilini Jayawardena',
-    studentId: 'IT20200201',
-    studentEmail: 'dilini.j@campus.edu',
-    faculty: 'Faculty of Computing',
-    resourceId: 'RES-LAB-003',
-    resourceName: 'Computer Lab B – Chair #8',
-    incidentType: 'Furniture Damage',
-    description: 'Hydraulic lift on chair is broken – chair sinks to the lowest position and cannot be adjusted. Armrest on left side is also loose.',
-    images: ['chair_damage.jpg'],
-    reportedDate: '2026-04-05',
-    severity: 'Low',
-    status: 'Closed',
-    assignedTechnician: 'TECH-003',
-    technicianNotes: [
-      { date: '2026-04-05 11:00', author: 'Nimal Bandara', note: 'Replaced gas cylinder for hydraulic lift. Tightened armrest bolts. Chair fully functional.' },
-    ],
-  },
-  {
-    id: 5,
-    studentName: 'Ravindu Bandara',
-    studentId: 'BM20200115',
-    studentEmail: 'ravindu.b@campus.edu',
-    faculty: 'Faculty of Business',
-    resourceId: 'RES-ROOM-022',
-    resourceName: 'Lecture Hall C – Audio System',
-    incidentType: 'Equipment Malfunction',
-    description: 'Microphone producing loud static feedback when used. Speakers emit a buzzing noise even on standby mode.',
-    images: ['audio_issue_1.jpg', 'audio_issue_2.jpg', 'speaker_buzz.jpg'],
-    reportedDate: '2026-04-08',
-    severity: 'High',
-    status: 'Open',
-    assignedTechnician: null,
-    technicianNotes: [],
-  },
-  {
-    id: 6,
-    studentName: 'Sachini Wijesinghe',
-    studentId: 'IT20200178',
-    studentEmail: 'sachini.w@campus.edu',
-    faculty: 'Faculty of Computing',
-    resourceId: 'RES-LAB-005',
-    resourceName: 'Network Lab – Switch #3',
-    incidentType: 'Hardware Damage',
-    description: 'Two Ethernet ports on the managed switch are physically damaged. Ports 14 and 15 do not hold the cable securely.',
-    images: ['switch_ports.jpg'],
-    reportedDate: '2026-04-04',
-    severity: 'Medium',
-    status: 'In Progress',
-    assignedTechnician: 'TECH-001',
-    technicianNotes: [
-      { date: '2026-04-05 10:00', author: 'Ruwan Jayasekara', note: 'Inspected switch. Ports 14-15 RJ45 jacks are bent. Need to desolder and replace. Parts ordered.' },
-    ],
-  },
-]
-
-const statusColor = {
-  Open: 'bg-red-50 text-red-700 border-red-200',
-  'In Progress': 'bg-amber-50 text-amber-700 border-amber-200',
-  Resolved: 'bg-green-50 text-green-700 border-green-200',
-  Closed: 'bg-gray-100 text-gray-600 border-gray-200',
-}
-
-const severityColor = {
-  High: 'bg-red-100 text-red-800',
-  Medium: 'bg-amber-100 text-amber-800',
-  Low: 'bg-blue-100 text-blue-800',
-}
-
-const facultyBadge = {
-  'Faculty of Computing': 'bg-blue-50 text-blue-700',
-  'Faculty of Business': 'bg-purple-50 text-purple-700',
-  'Faculty of Engineering': 'bg-cyan-50 text-cyan-700',
-}
-
 export default function IncidentTickets() {
-  const [search, setSearch] = useState('')
-  const [filterStatus, setFilterStatus] = useState('All')
-  const [incidents, setIncidents] = useState(sampleIncidents)
+  const { token } = useAuth()
+  const [incidents, setIncidents] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [selectedIncident, setSelectedIncident] = useState(null)
+  const [showModal, setShowModal] = useState(false)
+  const [filterStatus, setFilterStatus] = useState('All')
   const [newNote, setNewNote] = useState('')
+
+  useEffect(() => {
+    fetchIncidents()
+  }, [])
+
+  const fetchIncidents = async () => {
+    try {
+      setLoading(true)
+      const response = await apiFetch('/api/incidents', {}, token)
+      if (response.ok) {
+        const data = await response.json()
+        setIncidents(data)
+      } else {
+        setError('Failed to fetch incidents')
+      }
+    } catch (err) {
+      setError('Error fetching incidents')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const filtered = incidents.filter((t) => {
     const q = search.toLowerCase()
@@ -157,30 +50,90 @@ export default function IncidentTickets() {
     return matchSearch && matchStatus
   })
 
-  const updateStatus = (id, newStatus) => {
-    setIncidents(incidents.map((t) => (t.id === id ? { ...t, status: newStatus } : t)))
-    if (selectedIncident?.id === id) setSelectedIncident((prev) => ({ ...prev, status: newStatus }))
+  const updateStatus = async (id, newStatus) => {
+    try {
+      const response = await apiFetch(`/api/incidents/${id}/status`, {
+        method: 'PUT',
+        body: JSON.stringify({ status: newStatus })
+      }, token)
+      if (response.ok) {
+        setIncidents(incidents.map((t) => (t.id === id ? { ...t, status: newStatus } : t)))
+        if (selectedIncident?.id === id) setSelectedIncident((prev) => ({ ...prev, status: newStatus }))
+      }
+    } catch (err) {
+      console.error('Error updating status:', err)
+    }
   }
 
-  const assignTechnician = (id, techId) => {
-    const tech = technicians.find((t) => t.id === techId)
-    setIncidents(incidents.map((t) => (t.id === id ? { ...t, assignedTechnician: techId } : t)))
-    if (selectedIncident?.id === id) setSelectedIncident((prev) => ({ ...prev, assignedTechnician: techId }))
+  const assignTechnician = async (id, techId) => {
+    try {
+      const response = await apiFetch(`/api/incidents/${id}/technician`, {
+        method: 'PUT',
+        body: JSON.stringify({ technicianId: techId })
+      }, token)
+      if (response.ok) {
+        const tech = technicians.find((t) => t.id === techId)
+        setIncidents(incidents.map((t) => (t.id === id ? { ...t, assignedTechnician: techId } : t)))
+        if (selectedIncident?.id === id) setSelectedIncident((prev) => ({ ...prev, assignedTechnician: techId }))
+      }
+    } catch (err) {
+      console.error('Error assigning technician:', err)
+    }
   }
 
-  const addTechnicianNote = (id) => {
+  const addTechnicianNote = async (id) => {
     if (!newNote.trim()) return
-    const tech = technicians.find((t) => t.id === selectedIncident.assignedTechnician)
-    const entry = { date: '2026-04-08 ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), author: tech?.name || 'Admin', note: newNote.trim() }
-    setIncidents(incidents.map((t) => (t.id === id ? { ...t, technicianNotes: [...t.technicianNotes, entry] } : t)))
-    setSelectedIncident((prev) => ({ ...prev, technicianNotes: [...prev.technicianNotes, entry] }))
-    setNewNote('')
+    try {
+      const tech = technicians.find((t) => t.id === selectedIncident.assignedTechnician)
+      const entry = { 
+        author: tech?.name || 'Admin', 
+        note: newNote.trim(),
+        date: new Date().toISOString()
+      }
+      
+      const response = await apiFetch(`/api/incidents/${id}/notes`, {
+        method: 'POST',
+        body: JSON.stringify(entry)
+      }, token)
+      
+      if (response.ok) {
+        setIncidents(incidents.map((t) => (t.id === id ? { ...t, technicianNotes: [...t.technicianNotes, entry] } : t)))
+        setSelectedIncident((prev) => ({ ...prev, technicianNotes: [...prev.technicianNotes, entry] }))
+        setNewNote('')
+      }
+    } catch (err) {
+      console.error('Error adding note:', err)
+    }
   }
 
   const openCount = incidents.filter((t) => t.status === 'Open').length
   const inProgressCount = incidents.filter((t) => t.status === 'In Progress').length
   const resolvedCount = incidents.filter((t) => t.status === 'Resolved').length
   const closedCount = incidents.filter((t) => t.status === 'Closed').length
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="text-center py-10">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <p className="text-gray-500 mt-2">Loading incidents...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <div className="text-center py-10">
+          <p className="text-red-500">{error}</p>
+          <button onClick={fetchIncidents} className="mt-2 px-4 py-2 bg-primary text-white rounded-lg">
+            Retry
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -308,7 +261,7 @@ export default function IncidentTickets() {
                     <td className="px-5 py-3 text-gray-500 whitespace-nowrap">{t.reportedDate}</td>
                     <td className="px-5 py-3">
                       <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusColor[t.status]}`}>
-                        {t.status}
+                        {t.status === 'InProgress' ? 'In Progress' : t.status}
                       </span>
                     </td>
                     <td className="px-5 py-3">
@@ -321,13 +274,13 @@ export default function IncidentTickets() {
                         </button>
                         {t.status === 'Open' && (
                           <button
-                            onClick={() => updateStatus(t.id, 'In Progress')}
+                            onClick={() => updateStatus(t.id, 'InProgress')}
                             className="px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors"
                           >
                             Start
                           </button>
                         )}
-                        {t.status === 'In Progress' && (
+                        {t.status === 'InProgress' && (
                           <button
                             onClick={() => updateStatus(t.id, 'Resolved')}
                             className="px-2.5 py-1 rounded-lg text-xs font-medium bg-green-50 text-green-700 hover:bg-green-100 transition-colors"
@@ -365,7 +318,7 @@ export default function IncidentTickets() {
               <div className="flex items-center gap-3">
                 <span className="font-mono text-sm text-gray-500">INC-{String(selectedIncident.id).padStart(4, '0')}</span>
                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusColor[selectedIncident.status]}`}>
-                  {selectedIncident.status}
+                    {selectedIncident.status === 'InProgress' ? 'In Progress' : selectedIncident.status}
                 </span>
                 <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${severityColor[selectedIncident.severity]}`}>
                   {selectedIncident.severity}
@@ -528,13 +481,13 @@ export default function IncidentTickets() {
               <div className="flex gap-2 pt-2">
                 {selectedIncident.status === 'Open' && (
                   <button
-                    onClick={() => updateStatus(selectedIncident.id, 'In Progress')}
+                    onClick={() => updateStatus(selectedIncident.id, 'InProgress')}
                     className="px-4 py-2 rounded-lg text-sm font-medium bg-amber-500 text-white hover:bg-amber-600 transition-colors"
                   >
                     Mark In Progress
                   </button>
                 )}
-                {selectedIncident.status === 'In Progress' && (
+                {selectedIncident.status === 'InProgress' && (
                   <button
                     onClick={() => updateStatus(selectedIncident.id, 'Resolved')}
                     className="px-4 py-2 rounded-lg text-sm font-medium bg-green-600 text-white hover:bg-green-700 transition-colors"
