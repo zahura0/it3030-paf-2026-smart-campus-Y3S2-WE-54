@@ -62,10 +62,11 @@ public class ReservationController {
     public ResponseEntity<?> updateReservationStatus(@PathVariable Long bookingId, @RequestBody Map<String, String> statusUpdate) {
         try {
             String newStatus = statusUpdate.get("status");
+            String rejectionReason = statusUpdate.get("reason");
             if (newStatus == null || newStatus.isEmpty()) {
                 return ResponseEntity.badRequest().body("Status is required");
             }
-            Reservation updatedReservation = reservationService.updateReservationStatus(bookingId, newStatus);
+            Reservation updatedReservation = reservationService.updateReservationStatus(bookingId, newStatus, rejectionReason);
             return ResponseEntity.ok(updatedReservation);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());

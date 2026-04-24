@@ -42,6 +42,9 @@ public class Reservation {
     @Column(name = "status")
     private String status = "Pending";
 
+    @Column(name = "rejection_reason")
+    private String rejectionReason;
+
     // Constructors
     public Reservation() {}
 
@@ -109,5 +112,13 @@ public class Reservation {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getRejectionReason() {
+        return rejectionReason;
+    }
+
+    public void setRejectionReason(String rejectionReason) {
+        this.rejectionReason = rejectionReason;
     }
 }

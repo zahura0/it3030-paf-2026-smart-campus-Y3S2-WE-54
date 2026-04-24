@@ -35,10 +35,15 @@ public class ReservationService {
         return reservationRepository.findByResource(resource);
     }
 
-    public Reservation updateReservationStatus(Long bookingId, String newStatus) {
+    public Reservation updateReservationStatus(Long bookingId, String newStatus, String rejectionReason) {
         Reservation reservation = reservationRepository.findById(bookingId)
                 .orElseThrow(() -> new IllegalArgumentException("Reservation not found with ID: " + bookingId));
         reservation.setStatus(newStatus);
+        if ("Rejected".equalsIgnoreCase(newStatus)) {
+            reservation.setRejectionReason(rejectionReason != null ? rejectionReason.trim() : null);
+        } else {
+            reservation.setRejectionReason(null);
+        }
         return reservationRepository.save(reservation);
     }
 }
