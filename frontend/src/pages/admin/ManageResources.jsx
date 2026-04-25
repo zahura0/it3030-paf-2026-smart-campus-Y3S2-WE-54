@@ -15,6 +15,7 @@ const FACILITIES_API_BASE_URL = 'http://localhost:8080/api/facilities'
 const resourceTypeOptions = ['ROOM', 'LAB', 'EQUIPMENT', 'LECTURE_HALL']
 const resourceStatusOptions = ['AVAILABLE', 'IN_USE', 'MAINTENANCE']
 const floorOptions = Array.from({ length: 12 }, (_, index) => String(index + 3))
+const facilityFloorOptions = Array.from({ length: 14 }, (_, index) => String(index + 1))
 const facilityOptions = [
   'New Building',
   'Main Academic Building',
@@ -186,6 +187,8 @@ export default function ManageResources() {
     setFacilityFormErrors((prev) => ({ ...prev, [field]: undefined, message: undefined }))
   }
 
+  const sanitizeAlphaNumericWithSpaces = (value, maxLength) => value.replace(/[^A-Za-z0-9 ]/g, '').slice(0, maxLength)
+
   const toggleAmenity = (amenity) => {
     setFacilityFormData((prev) => {
       const exists = prev.amenities.includes(amenity)
@@ -264,20 +267,28 @@ export default function ManageResources() {
   const validateFacilityForm = () => {
     const errors = {}
 
-    if (facilityFormData.building.trim().length < 2 || facilityFormData.building.trim().length > 100) {
-      errors.building = 'Building must be between 2 and 100 characters'
+    const alphaNumericWithSpacesPattern = /^[A-Za-z0-9 ]+$/
+
+    if (facilityFormData.building.trim().length < 2 || facilityFormData.building.trim().length > 30) {
+      errors.building = 'Building must be between 2 and 30 characters'
+    } else if (!alphaNumericWithSpacesPattern.test(facilityFormData.building.trim())) {
+      errors.building = 'Building can contain only letters, numbers, and spaces'
     }
 
-    if (!/^\d{1,2}$/.test(facilityFormData.floor) || Number(facilityFormData.floor) < 1 || Number(facilityFormData.floor) > 50) {
-      errors.floor = 'Floor must be between 1 and 50'
+    if (!facilityFloorOptions.includes(facilityFormData.floor)) {
+      errors.floor = 'Floor must be selected from 1 to 14'
     }
 
-    if (facilityFormData.type.trim().length < 2 || facilityFormData.type.trim().length > 50) {
-      errors.type = 'Type must be between 2 and 50 characters'
+    if (facilityFormData.type.trim().length < 2 || facilityFormData.type.trim().length > 30) {
+      errors.type = 'Type must be between 2 and 30 characters'
+    } else if (!alphaNumericWithSpacesPattern.test(facilityFormData.type.trim())) {
+      errors.type = 'Type can contain only letters, numbers, and spaces'
     }
 
-    if (facilityFormData.location.trim().length < 2 || facilityFormData.location.trim().length > 150) {
-      errors.location = 'Location must be between 2 and 150 characters'
+    if (facilityFormData.location.trim().length < 2 || facilityFormData.location.trim().length > 30) {
+      errors.location = 'Location must be between 2 and 30 characters'
+    } else if (!alphaNumericWithSpacesPattern.test(facilityFormData.location.trim())) {
+      errors.location = 'Location can contain only letters, numbers, and spaces'
     }
 
     if (!/^\d{1,3}$/.test(facilityFormData.floors) || Number(facilityFormData.floors) < 1 || Number(facilityFormData.floors) > 100) {
@@ -300,8 +311,8 @@ export default function ManageResources() {
       errors.amenities = 'Select at least one amenity'
     }
 
-    if (facilityFormData.resourcesInFacility.trim().length < 2 || facilityFormData.resourcesInFacility.trim().length > 1500) {
-      errors.resourcesInFacility = 'Resources in this Facility must be between 2 and 1500 characters'
+    if (facilityFormData.resourcesInFacility.trim().length < 5 || facilityFormData.resourcesInFacility.trim().length > 100) {
+      errors.resourcesInFacility = 'Resources in this Facility must be between 5 and 100 characters'
     }
 
     return errors
@@ -1043,8 +1054,8 @@ export default function ManageResources() {
                   <input
                     type="text"
                     value={facilityFormData.building}
-                    onChange={(e) => onFacilityFormFieldChange('building', e.target.value)}
-                    maxLength={100}
+                    onChange={(e) => onFacilityFormFieldChange('building', sanitizeAlphaNumericWithSpaces(e.target.value, 30))}
+                    maxLength={30}
                     placeholder="Main Academic Building"
                     className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${facilityFormErrors.building ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
                   />
@@ -1053,16 +1064,16 @@ export default function ManageResources() {
 
                 <div>
                   <label className="block text-xs font-medium text-primary/60 mb-1">Floor</label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={2}
+                  <select
                     value={facilityFormData.floor}
-                    onChange={(e) => onFacilityFormFieldChange('floor', e.target.value.replace(/\D/g, '').slice(0, 2))}
-                    placeholder="4"
+                    onChange={(e) => onFacilityFormFieldChange('floor', e.target.value)}
                     className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${facilityFormErrors.floor ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
-                  />
+                  >
+                    <option value="">Select floor</option>
+                    {facilityFloorOptions.map((floor) => (
+                      <option key={floor} value={floor}>{floor}</option>
+                    ))}
+                  </select>
                   {facilityFormErrors.floor && <p className="text-xs text-red-500 mt-1">{facilityFormErrors.floor}</p>}
                 </div>
 
@@ -1071,8 +1082,8 @@ export default function ManageResources() {
                   <input
                     type="text"
                     value={facilityFormData.type}
-                    onChange={(e) => onFacilityFormFieldChange('type', e.target.value)}
-                    maxLength={50}
+                    onChange={(e) => onFacilityFormFieldChange('type', sanitizeAlphaNumericWithSpaces(e.target.value, 30))}
+                    maxLength={30}
                     placeholder="Academic"
                     className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${facilityFormErrors.type ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
                   />
@@ -1084,8 +1095,8 @@ export default function ManageResources() {
                   <input
                     type="text"
                     value={facilityFormData.location}
-                    onChange={(e) => onFacilityFormFieldChange('location', e.target.value)}
-                    maxLength={150}
+                    onChange={(e) => onFacilityFormFieldChange('location', sanitizeAlphaNumericWithSpaces(e.target.value, 30))}
+                    maxLength={30}
                     placeholder="Block A, North Campus"
                     className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${facilityFormErrors.location ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
                   />
@@ -1175,7 +1186,7 @@ export default function ManageResources() {
                   <textarea
                     value={facilityFormData.resourcesInFacility}
                     onChange={(e) => onFacilityFormFieldChange('resourcesInFacility', e.target.value)}
-                    maxLength={1500}
+                    maxLength={100}
                     rows={4}
                     placeholder="Lecture Hall A, Lab 1, Lab 2, Server Room"
                     className={`w-full px-3 py-2.5 bg-light-input border rounded-xl text-sm text-primary placeholder-primary/30 focus:outline-none transition-colors ${facilityFormErrors.resourcesInFacility ? 'border-red-300' : 'border-light-border focus:border-primary/30'}`}
