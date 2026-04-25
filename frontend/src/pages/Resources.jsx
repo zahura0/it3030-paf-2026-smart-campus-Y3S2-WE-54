@@ -31,7 +31,6 @@ const initialBookingForm = {
   startTime: '',
   endTime: '',
   purpose: '',
-  participants: 1,
 }
 
 function statusLabel(status) {
@@ -132,7 +131,6 @@ export default function Resources() {
       startTime: bookingForm.startTime,
       endTime: bookingForm.endTime,
       purpose: bookingForm.purpose.trim(),
-      participants: Number(bookingForm.participants) || 1,
     }
 
     try {
@@ -312,27 +310,34 @@ export default function Resources() {
               <p className="text-sm text-primary/50 mt-1">{bookingTarget.name} ({bookingTarget.resourceCode})</p>
             </div>
             <div className="px-6 py-4 space-y-3">
-              <input type="date" value={bookingForm.date} onChange={(e) => setBookingForm((p) => ({ ...p, date: e.target.value }))} className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm" />
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium text-primary">Resource Name</span>
+                <input type="text" value={bookingTarget.name} readOnly className="w-full px-3 py-2.5 rounded-xl border border-light-border bg-slate-50 text-sm text-primary/70" />
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium text-primary">Reservation Date</span>
+                <input type="date" value={bookingForm.date} onChange={(e) => setBookingForm((p) => ({ ...p, date: e.target.value }))} className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm" />
+              </label>
               <div className="grid grid-cols-2 gap-3">
-                <input type="time" value={bookingForm.startTime} onChange={(e) => setBookingForm((p) => ({ ...p, startTime: e.target.value }))} className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm" />
-                <input type="time" value={bookingForm.endTime} onChange={(e) => setBookingForm((p) => ({ ...p, endTime: e.target.value }))} className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm" />
+                <label className="block">
+                  <span className="mb-1.5 block text-sm font-medium text-primary">Start Time</span>
+                  <input type="time" value={bookingForm.startTime} onChange={(e) => setBookingForm((p) => ({ ...p, startTime: e.target.value }))} className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm" />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-sm font-medium text-primary">End Time</span>
+                  <input type="time" value={bookingForm.endTime} onChange={(e) => setBookingForm((p) => ({ ...p, endTime: e.target.value }))} className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm" />
+                </label>
               </div>
-              <input
-                type="number"
-                min={1}
-                max={bookingTarget.capacity || 1000}
-                value={bookingForm.participants}
-                onChange={(e) => setBookingForm((p) => ({ ...p, participants: e.target.value }))}
-                placeholder="Participants"
-                className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm"
-              />
-              <textarea
-                rows={3}
-                value={bookingForm.purpose}
-                onChange={(e) => setBookingForm((p) => ({ ...p, purpose: e.target.value }))}
-                placeholder="Purpose of reservation"
-                className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm resize-none"
-              />
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-medium text-primary">Purpose of Reservation</span>
+                <textarea
+                  rows={3}
+                  value={bookingForm.purpose}
+                  onChange={(e) => setBookingForm((p) => ({ ...p, purpose: e.target.value }))}
+                  placeholder="Briefly explain why you need this resource"
+                  className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm resize-none"
+                />
+              </label>
             </div>
             <div className="px-6 pb-6 flex gap-2">
               <button onClick={closeBookingModal} disabled={isSubmittingBooking} className="flex-1 px-4 py-2.5 rounded-xl text-sm font-medium border border-light-border text-primary/70">

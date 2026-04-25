@@ -1,5 +1,5 @@
 ﻿
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast';
 import sha256 from 'js-sha256';
@@ -14,7 +14,13 @@ export default function Login() {
   const [showPw, setShowPw] = useState(false)
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, user, token } = useAuth();
+
+  useEffect(() => {
+    if (user && token) {
+      navigate(getDefaultRouteForRole(user.role), { replace: true });
+    }
+  }, [navigate, token, user]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -28,7 +34,7 @@ export default function Login() {
         const data = await res.json();
         login(data.user, data.token);
         toast.success('Signed in successfully!', { style: { background: '#fff', color: '#22c55e', fontWeight: 600 } });
-        navigate(getDefaultRouteForRole(data?.user?.role));
+        navigate(getDefaultRouteForRole(data?.user?.role), { replace: true });
       } else {
         const err = await res.text();
         toast.error('Sign in failed: ' + err, { style: { background: '#fff', color: '#ef4444', fontWeight: 600 } });
