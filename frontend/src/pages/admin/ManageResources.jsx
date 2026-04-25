@@ -21,7 +21,6 @@ const statusColor = {
 }
 
 const initialForm = {
-  resourceCode: '',
   name: '',
   category: CATEGORY_OPTIONS[0],
   building: '',
@@ -114,7 +113,6 @@ export default function ManageResources() {
     }
 
     const payload = {
-      resourceCode: form.resourceCode.trim().toUpperCase(),
       name: form.name.trim(),
       category: form.category,
       building: form.building.trim(),
@@ -272,21 +270,19 @@ export default function ManageResources() {
             </div>
 
             <div className="px-6 py-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input
-                value={form.resourceCode}
-                onChange={(e) => setForm((p) => ({ ...p, resourceCode: e.target.value }))}
-                placeholder="Resource code (optional, ex: LH-010)"
-                className="px-3 py-2.5 rounded-xl border border-light-border text-sm"
-              />
               <select
                 value={form.status}
                 onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}
-                className="px-3 py-2.5 rounded-xl border border-light-border text-sm"
+                className="sm:col-span-2 px-3 py-2.5 rounded-xl border border-light-border text-sm"
               >
                 {STATUS_OPTIONS.map((status) => (
                   <option key={status} value={status}>{statusLabel(status)}</option>
                 ))}
               </select>
+
+              <p className="sm:col-span-2 text-xs text-primary/45 px-1">
+                Resource code will be generated automatically after creation.
+              </p>
 
               <input
                 value={form.name}
