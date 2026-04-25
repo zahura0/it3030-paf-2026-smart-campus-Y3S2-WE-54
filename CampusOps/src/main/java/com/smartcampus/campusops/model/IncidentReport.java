@@ -56,6 +56,16 @@ public class IncidentReport {
     @Column(length = 1000)
     private String attachmentUrl;
 
+    private Long assignedTechnicianUserId;
+
+    @Column(length = 255)
+    private String assignedTechnicianName;
+
+    @Column(length = 255)
+    private String assignedTechnicianEmail;
+
+    private LocalDateTime assignedAt;
+
     @Column(nullable = false)
     private String status;
 
@@ -188,6 +198,38 @@ public class IncidentReport {
 
     public void setAttachmentUrl(String attachmentUrl) {
         this.attachmentUrl = attachmentUrl;
+    }
+
+    public Long getAssignedTechnicianUserId() {
+        return assignedTechnicianUserId;
+    }
+
+    public void setAssignedTechnicianUserId(Long assignedTechnicianUserId) {
+        this.assignedTechnicianUserId = assignedTechnicianUserId;
+    }
+
+    public String getAssignedTechnicianName() {
+        return assignedTechnicianName;
+    }
+
+    public void setAssignedTechnicianName(String assignedTechnicianName) {
+        this.assignedTechnicianName = assignedTechnicianName;
+    }
+
+    public String getAssignedTechnicianEmail() {
+        return assignedTechnicianEmail;
+    }
+
+    public void setAssignedTechnicianEmail(String assignedTechnicianEmail) {
+        this.assignedTechnicianEmail = assignedTechnicianEmail;
+    }
+
+    public LocalDateTime getAssignedAt() {
+        return assignedAt;
+    }
+
+    public void setAssignedAt(LocalDateTime assignedAt) {
+        this.assignedAt = assignedAt;
     }
 
     public String getStatus() {

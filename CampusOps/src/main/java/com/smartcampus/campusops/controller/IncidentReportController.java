@@ -16,6 +16,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -48,6 +49,26 @@ public class IncidentReportController {
         }
 
         return ResponseEntity.ok(incidentReportRepository.findAllByOrderByReportedAtDesc());
+    }
+
+    @GetMapping("/technicians")
+    public ResponseEntity<?> getTechnicians(Authentication authentication) {
+        if (!isAdmin(authentication)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Only admins can access technicians");
+        }
+
+        List<TechnicianOption> technicians = userRepository.findByRole("TECHNICIAN")
+                .stream()
+                .filter(user -> "APPROVED".equalsIgnoreCase(user.getApplicationStatus()))
+                .filter(user -> "ACTIVE".equalsIgnoreCase(user.getAccountStatus()))
+                .map(user -> new TechnicianOption(
+                        user.getId(),
+                        defaultText(user.getFullName(), "Technician"),
+                        defaultText(user.getStudentEmail(), "")
+                ))
+                .toList();
+
+        return ResponseEntity.ok(technicians);
     }
 
     @GetMapping("/my")
@@ -134,6 +155,47 @@ public class IncidentReportController {
         return ResponseEntity.status(HttpStatus.CREATED).body(incidentReportRepository.save(incidentReport));
     }
 
+    @PatchMapping("/{id}/assign")
+    public ResponseEntity<?> assignTechnician(
+            Authentication authentication,
+            @PathVariable Long id,
+            @RequestBody AssignTechnicianRequest request
+    ) {
+        if (!isAdmin(authentication)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Only admins can assign technicians");
+        }
+
+        Optional<IncidentReport> incidentOpt = incidentReportRepository.findById(id);
+        if (incidentOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Incident not found");
+        }
+
+        if (request.technicianUserId() == null) {
+            return ResponseEntity.badRequest().body("technicianUserId is required");
+        }
+
+        Optional<User> technicianOpt = userRepository.findById(request.technicianUserId());
+        if (technicianOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Technician not found");
+        }
+
+        User technician = technicianOpt.get();
+        if (!"TECHNICIAN".equalsIgnoreCase(technician.getRole())) {
+            return ResponseEntity.badRequest().body("Selected user is not a technician");
+        }
+
+        IncidentReport incident = incidentOpt.get();
+        incident.setAssignedTechnicianUserId(technician.getId());
+        incident.setAssignedTechnicianName(defaultText(technician.getFullName(), "Technician"));
+        incident.setAssignedTechnicianEmail(defaultText(technician.getStudentEmail(), ""));
+        incident.setAssignedAt(LocalDateTime.now());
+        if ("OPEN".equalsIgnoreCase(incident.getStatus())) {
+            incident.setStatus("IN_PROGRESS");
+        }
+
+        return ResponseEntity.ok(incidentReportRepository.save(incident));
+    }
+
     private User getCurrentUser(Authentication authentication) {
         if (authentication == null || authentication.getName() == null) {
             return null;
@@ -165,4 +227,8 @@ public class IncidentReportController {
     }
 
     public record CreateIncidentRequest(Long bookingId, String incidentOccurredAt, String description) {}
+
+    public record AssignTechnicianRequest(Long technicianUserId) {}
+
+    public record TechnicianOption(Long id, String fullName, String studentEmail) {}
 }
