@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-// Mock data for facilities
+
+// Fallback/mock facility cards used by the UI when needed.
 const sampleFacilities = [
   { id: 'FAC-001', name: 'Main Academic Building', type: 'Academic', floors: 4, location: 'Block A, North Campus', resources: 18, status: 'Operational', amenities: ['Wi-Fi', 'CCTV', 'Air Conditioning', 'Elevator'], image: 'main_building.jpg' },
   { id: 'FAC-002', name: 'Computing Faculty Building', type: 'Academic', floors: 3, location: 'Block B, North Campus', resources: 12, status: 'Operational', amenities: ['Wi-Fi', 'CCTV', 'Server Room', 'Air Conditioning'], image: 'computing_building.jpg' },
@@ -8,7 +9,7 @@ const sampleFacilities = [
   { id: 'FAC-005', name: 'Student Center', type: 'Common', floors: 2, location: 'Central Campus', resources: 6, status: 'Operational', amenities: ['Wi-Fi', 'Cafeteria', 'Lounge', 'ATM'], image: 'student_center.jpg' },
   { id: 'FAC-006', name: 'Library & Research Hub', type: 'Library', floors: 3, location: 'Block A, Central Campus', resources: 10, status: 'Operational', amenities: ['Wi-Fi', 'Silent Zones', 'CCTV', 'Study Rooms', 'Printers'], image: 'library.jpg' },
 ]
-// API endpoints
+// Backend endpoints for resource and facility CRUD operations.
 const API_BASE_URL = 'http://localhost:8080/api/resources'
 const FACILITIES_API_BASE_URL = 'http://localhost:8080/api/facilities'
 
@@ -30,7 +31,8 @@ const facultyOptions = [
   'Faculty of Architecture',
 ]
 
-const statusColor = {// Status badge styles
+// Badge color maps used in tables/cards.
+const statusColor = {
   Available: 'bg-green-50 text-green-700 border-green-200',
   'In Use': 'bg-blue-50 text-blue-700 border-blue-200',
   Maintenance: 'bg-red-50 text-red-700 border-red-200',
@@ -52,6 +54,7 @@ const facilityTypeColor = {
   Library: 'bg-purple-50 text-purple-700',
 }
 
+// Select options used by the Add/Edit Facility modal.
 const facilityStatusOptions = ['OPERATIONAL', 'PARTIAL_MAINTENANCE', 'UNDER_MAINTENANCE']
 const operationalOptions = [
   { value: 'true', label: 'Operational' },
@@ -60,6 +63,7 @@ const operationalOptions = [
 const amenityOptions = ['WI_FI', 'CCTV', 'AIR_CONDITIONING', 'ELEVATOR']
 
 export default function ManageResources() {
+  // UI state for tabs, dialogs, form data, API loading states, and validation messages.
   const [activeTab, setActiveTab] = useState('resources')
   const [search, setSearch] = useState('')
   const [filterType, setFilterType] = useState('All')
@@ -97,6 +101,7 @@ export default function ManageResources() {
     resourcesInFacility: '',
     pictureUrl: '',
   })
+  // Form model for Add/Edit Resource modal.
   const [formData, setFormData] = useState({
     resourceId: '',
     resource: '',
@@ -108,6 +113,7 @@ export default function ManageResources() {
     status: '',
   })
 
+  // Normalizes enum-like values before sending to backend or mapping labels.
   const normalizeType = (type) => {
     if (!type) return ''
     return type.toString().trim().toUpperCase().replace(/\s+/g, '_')
@@ -118,6 +124,7 @@ export default function ManageResources() {
     return status.toString().trim().toUpperCase().replace(/\s+/g, '_')
   }
 
+  // Converts normalized enum text (e.g., IN_USE) into user-facing labels (In Use).
   const toLabel = (value, normalizer) => {
     const normalized = normalizer(value)
     return normalized
@@ -126,7 +133,6 @@ export default function ManageResources() {
       .map((segment) => segment.charAt(0) + segment.slice(1).toLowerCase())
       .join(' ')
   }
-
   const formatType = (type) => toLabel(type, normalizeType)
 
   const formatStatus = (status) => toLabel(status, normalizeStatus)
@@ -142,6 +148,7 @@ export default function ManageResources() {
     return facility?.id || 'FAC-000'
   }
 
+  // Initial + refresh loaders for each tab.
   const loadResources = async () => {
     setIsLoadingResources(true)
     setResourceError('')
@@ -182,13 +189,16 @@ export default function ManageResources() {
     loadFacilities()
   }, [])
 
+  // Shared facility field setter that also clears field-level errors as users type.
   const onFacilityFormFieldChange = (field, value) => {
     setFacilityFormData((prev) => ({ ...prev, [field]: value }))
     setFacilityFormErrors((prev) => ({ ...prev, [field]: undefined, message: undefined }))
   }
 
+  // Prevents symbol input for selected text fields while preserving spaces.
   const sanitizeAlphaNumericWithSpaces = (value, maxLength) => value.replace(/[^A-Za-z0-9 ]/g, '').slice(0, maxLength)
 
+  // Adds/removes amenity chip values in a single handler.
   const toggleAmenity = (amenity) => {
     setFacilityFormData((prev) => {
       const exists = prev.amenities.includes(amenity)
@@ -200,6 +210,7 @@ export default function ManageResources() {
     setFacilityFormErrors((prev) => ({ ...prev, amenities: undefined, message: undefined }))
   }
 
+  // Resets modal fields and safely releases object URLs to avoid memory leaks.
   const resetFacilityForm = () => {
     if (facilityPhotoPreviewUrl && facilityPhotoPreviewUrl.startsWith('blob:')) {
       URL.revokeObjectURL(facilityPhotoPreviewUrl)
@@ -229,6 +240,7 @@ export default function ManageResources() {
     setIsAddFacilityModalOpen(true)
   }
 
+  // Hydrates facility form with row values for edit mode.
   const openEditFacilityModal = (facility) => {
     if (!facility || typeof facility.id !== 'number') {
       setFacilityError('Cannot edit this facility because its database ID is missing')
@@ -264,6 +276,7 @@ export default function ManageResources() {
     }
   }
 
+  // Client-side validation mirrors backend expectations for cleaner UX.
   const validateFacilityForm = () => {
     const errors = {}
 
@@ -318,6 +331,7 @@ export default function ManageResources() {
     return errors
   }
 
+  // Handles optional image selection and local preview generation.
   const onFacilityPhotoChange = (e) => {
     const selected = e.target.files?.[0]
     if (!selected) {
@@ -339,6 +353,7 @@ export default function ManageResources() {
     setFacilityFormErrors((prev) => ({ ...prev, photo: undefined, message: undefined }))
   }
 
+  // Creates/updates facility records, including optional image upload step.
   const handleSaveFacility = async (e) => {
     e.preventDefault()
 
@@ -423,6 +438,7 @@ export default function ManageResources() {
     }
   }
 
+  // Deletes facility by db id and updates UI list optimistically on success.
   const handleDeleteFacility = async (facility) => {
     if (!facility || typeof facility.id !== 'number') {
       setFacilityError('Cannot delete this facility because its database ID is missing')
@@ -458,6 +474,7 @@ export default function ManageResources() {
     }
   }
 
+  // Resource modal validation rules.
   const validateForm = () => {
     const errors = {}
 
@@ -504,6 +521,7 @@ export default function ManageResources() {
     return errors
   }
 
+  // Shared resource field setter with inline error cleanup.
   const onFormFieldChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
     setFormErrors((prev) => ({ ...prev, [field]: undefined, message: undefined }))
@@ -555,6 +573,7 @@ export default function ManageResources() {
     }
   }
 
+  // Creates/updates resource records.
   const handleSaveResource = async (e) => {
     e.preventDefault()
 
@@ -616,6 +635,7 @@ export default function ManageResources() {
     }
   }
 
+  // Deletes a resource from backend and local state.
   const handleDeleteResource = async (resource) => {
     if (!resource?.id) {
       setResourceError('Cannot delete this resource because its database ID is missing')
