@@ -1,0 +1,26 @@
+{
+  "name": "it3030-paf-2026-smart-campus",
+  "version": "1.0.0",
+  "description": "Spring Boot REST API for Smart Campus Operations Hub – IT3030 PAF Assignment 2026.",
+  "main": "index.js",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:auth": "playwright test tests/e2e/auth.spec.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zahura0/it3030-paf-2026-smart-campus.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/zahura0/it3030-paf-2026-smart-campus/issues"
+  },
+  "homepage": "https://github.com/zahura0/it3030-paf-2026-smart-campus#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.59.1",
+    "@types/node": "^25.6.0"
+  }
+}

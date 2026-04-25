@@ -25,15 +25,23 @@ import TechnicianSchedule from './pages/technician/TechnicianSchedule'
 import IncidentManagement from './pages/technician/IncidentManagement'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import { useAuth } from './context/AuthContext.jsx'
-import { getDefaultRouteForRole } from './utils/auth.js'
+import { getDefaultRouteForRole, normalizeRole } from './utils/auth.js'
 
 function App() {
   const { user } = useAuth()
+  const role = normalizeRole(user?.role)
+  const shouldLockMainLayout = role === 'ADMIN' || role === 'TECHNICIAN'
 
   return (
     <Routes>
       {/* Main layout with header & footer */}
-      <Route element={<MainLayout />}>
+      <Route
+        element={
+          shouldLockMainLayout
+            ? <Navigate to={getDefaultRouteForRole(role)} replace />
+            : <MainLayout />
+        }
+      >
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<SignUp />} />
         <Route path="/home" element={<Home />} />
