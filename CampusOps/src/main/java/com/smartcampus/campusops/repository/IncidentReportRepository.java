@@ -9,4 +9,5 @@ public interface IncidentReportRepository extends JpaRepository<IncidentReport, 
     List<IncidentReport> findAllByOrderByReportedAtDesc();
     List<IncidentReport> findByRequesterUserIdOrderByReportedAtDesc(Long requesterUserId);
     boolean existsByBookingIdAndRequesterUserId(Long bookingId, Long requesterUserId);
+    boolean existsByResourceId(Long resourceId);
 }

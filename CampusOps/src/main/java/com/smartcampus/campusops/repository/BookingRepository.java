@@ -12,6 +12,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     List<Booking> findAllByOrderByRequestedAtDesc();
     List<Booking> findByStudentEmailOrderByRequestedAtDesc(String studentEmail);
     java.util.Optional<Booking> findByIdAndRequesterUserId(Long id, Long requesterUserId);
+    boolean existsByResourceId(Long resourceId);
 
     boolean existsByResourceIdAndDateAndStartTimeLessThanAndEndTimeGreaterThanAndStatusIn(
             Long resourceId,

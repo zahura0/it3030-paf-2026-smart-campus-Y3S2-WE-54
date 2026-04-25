@@ -3,6 +3,8 @@ package com.smartcampus.campusops.controller;
 import com.cloudinary.Cloudinary;
 import com.smartcampus.campusops.model.Resource;
 import com.smartcampus.campusops.model.User;
+import com.smartcampus.campusops.repository.BookingRepository;
+import com.smartcampus.campusops.repository.IncidentReportRepository;
 import com.smartcampus.campusops.repository.ResourceRepository;
 import com.smartcampus.campusops.repository.UserRepository;
 import org.springframework.http.HttpStatus;
@@ -31,15 +33,21 @@ public class ResourceController {
     );
 
     private final ResourceRepository resourceRepository;
+    private final BookingRepository bookingRepository;
+    private final IncidentReportRepository incidentReportRepository;
     private final UserRepository userRepository;
     private final Cloudinary cloudinary;
 
     public ResourceController(
             ResourceRepository resourceRepository,
+            BookingRepository bookingRepository,
+            IncidentReportRepository incidentReportRepository,
             UserRepository userRepository,
             Cloudinary cloudinary
     ) {
         this.resourceRepository = resourceRepository;
+        this.bookingRepository = bookingRepository;
+        this.incidentReportRepository = incidentReportRepository;
         this.userRepository = userRepository;
         this.cloudinary = cloudinary;
     }
@@ -70,30 +78,15 @@ public class ResourceController {
             return ResponseEntity.status(HttpStatus.CONFLICT).body("Resource code already exists");
         }
 
-        String name = normalize(request.name());
-        String category = normalize(request.category());
-        String building = normalize(request.building());
-        String floor = normalize(request.floor());
-        String status = normalize(request.status()).toUpperCase();
-
-        if (name.isBlank() || category.isBlank() || building.isBlank() || floor.isBlank()) {
-            return ResponseEntity.badRequest().body("name, category, building and floor are required");
-        }
-
-        if (!ALLOWED_CATEGORIES.contains(category)) {
-            return ResponseEntity.badRequest().body("Invalid category");
-        }
-
-        if (!List.of("AVAILABLE", "BOOKED", "MAINTENANCE").contains(status)) {
-            return ResponseEntity.badRequest().body("status must be AVAILABLE, BOOKED or MAINTENANCE");
+        ResourceDraft draft = validateRequest(request);
+        if (draft.errorMessage() != null) {
+            return ResponseEntity.badRequest().body(draft.errorMessage());
         }
 
         String imageUrl = "";
         if (resourceImage != null && !resourceImage.isEmpty()) {
             try {
-                Map uploadResult = cloudinary.uploader().upload(resourceImage.getBytes(), Map.of());
-                Object secureUrl = uploadResult.get("secure_url");
-                imageUrl = secureUrl == null ? "" : secureUrl.toString();
+                imageUrl = uploadResourceImage(resourceImage);
             } catch (IOException ex) {
                 return ResponseEntity.badRequest().body("Failed to upload resource image");
             }
@@ -101,15 +94,113 @@ public class ResourceController {
 
         Resource resource = new Resource();
         resource.setResourceCode(resourceCode);
-        resource.setName(name);
-        resource.setCategory(category);
-        resource.setBuilding(building);
-        resource.setFloor(floor);
-        resource.setCapacity(request.capacity());
-        resource.setStatus(status);
+        applyDraft(resource, draft);
         resource.setImageUrl(imageUrl);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(resourceRepository.save(resource));
+    }
+
+    @PutMapping(value = "/{id}", consumes = {"multipart/form-data"})
+    public ResponseEntity<?> updateResource(
+            Authentication authentication,
+            @PathVariable Long id,
+            @RequestPart("resource") CreateResourceRequest request,
+            @RequestPart(value = "resourceImage", required = false) MultipartFile resourceImage
+    ) {
+        if (!isAdmin(authentication)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Only admins can update resources");
+        }
+
+        Resource resource = resourceRepository.findById(id).orElse(null);
+        if (resource == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Resource not found");
+        }
+
+        ResourceDraft draft = validateRequest(request);
+        if (draft.errorMessage() != null) {
+            return ResponseEntity.badRequest().body(draft.errorMessage());
+        }
+
+        String requestedCode = normalize(request.resourceCode()).toUpperCase();
+        String resourceCode = requestedCode.isBlank() ? resource.getResourceCode() : requestedCode;
+        if (!resourceCode.equalsIgnoreCase(resource.getResourceCode())
+                && resourceRepository.findByResourceCode(resourceCode).isPresent()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body("Resource code already exists");
+        }
+
+        resource.setResourceCode(resourceCode);
+        applyDraft(resource, draft);
+
+        if (resourceImage != null && !resourceImage.isEmpty()) {
+            try {
+                resource.setImageUrl(uploadResourceImage(resourceImage));
+            } catch (IOException ex) {
+                return ResponseEntity.badRequest().body("Failed to upload resource image");
+            }
+        }
+
+        return ResponseEntity.ok(resourceRepository.save(resource));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteResource(Authentication authentication, @PathVariable Long id) {
+        if (!isAdmin(authentication)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Only admins can delete resources");
+        }
+
+        if (!resourceRepository.existsById(id)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Resource not found");
+        }
+
+        if (bookingRepository.existsByResourceId(id)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body("This resource cannot be deleted because it is linked to bookings");
+        }
+
+        if (incidentReportRepository.existsByResourceId(id)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body("This resource cannot be deleted because it is linked to incident reports");
+        }
+
+        resourceRepository.deleteById(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    private void applyDraft(Resource resource, ResourceDraft draft) {
+        resource.setName(draft.name());
+        resource.setCategory(draft.category());
+        resource.setBuilding(draft.building());
+        resource.setFloor(draft.floor());
+        resource.setCapacity(draft.capacity());
+        resource.setStatus(draft.status());
+    }
+
+    private ResourceDraft validateRequest(CreateResourceRequest request) {
+        String name = normalize(request.name());
+        String category = normalize(request.category());
+        String building = normalize(request.building());
+        String floor = normalize(request.floor());
+        String status = normalize(request.status()).toUpperCase();
+
+        if (name.isBlank() || category.isBlank() || building.isBlank() || floor.isBlank()) {
+            return new ResourceDraft(null, null, null, null, null, null, "name, category, building and floor are required");
+        }
+
+        if (!ALLOWED_CATEGORIES.contains(category)) {
+            return new ResourceDraft(null, null, null, null, null, null, "Invalid category");
+        }
+
+        if (!List.of("AVAILABLE", "BOOKED", "MAINTENANCE").contains(status)) {
+            return new ResourceDraft(null, null, null, null, null, null, "status must be AVAILABLE, BOOKED or MAINTENANCE");
+        }
+
+        return new ResourceDraft(name, category, building, floor, request.capacity(), status, null);
+    }
+
+    private String uploadResourceImage(MultipartFile resourceImage) throws IOException {
+        Map uploadResult = cloudinary.uploader().upload(resourceImage.getBytes(), Map.of());
+        Object secureUrl = uploadResult.get("secure_url");
+        return secureUrl == null ? "" : secureUrl.toString();
     }
 
     private String generateResourceCode(String category) {
@@ -158,4 +249,14 @@ public class ResourceController {
             Integer capacity,
             String status
     ) {}
+
+        private record ResourceDraft(
+            String name,
+            String category,
+            String building,
+            String floor,
+            Integer capacity,
+            String status,
+            String errorMessage
+        ) {}
 }
