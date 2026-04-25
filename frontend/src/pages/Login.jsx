@@ -1,60 +1,48 @@
-import { useState } from 'react'
-import sha256 from 'js-sha256'
+﻿
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import toast from 'react-hot-toast'
-import { useAuth } from '../context/AuthContext.jsx'
-import { getDefaultRouteForRole } from '../utils/auth.js'
-import { apiFetch } from '../utils/api.js'
-import { saveUserSession } from '../utils/authSession'
+import toast from 'react-hot-toast';
+import sha256 from 'js-sha256';
+import { useAuth } from '../context/AuthContext.jsx';
+import { getDefaultRouteForRole } from '../utils/auth.js';
+import { apiFetch } from '../utils/api.js';
+
 
 export default function Login() {
-  const navigate = useNavigate()
-  const { login } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
-  const [error, setError] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const navigate = useNavigate();
+  const { login, user, token } = useAuth();
+
+  useEffect(() => {
+    if (user && token) {
+      navigate(getDefaultRouteForRole(user.role), { replace: true });
+    }
+  }, [navigate, token, user]);
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
-    setError('')
-    setIsSubmitting(true)
-
+    e.preventDefault();
+    setLoading(true);
     try {
-      const response = await apiFetch('/api/auth/login', {
+      const res = await apiFetch('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password: sha256(password) }),
-      })
-
-      if (!response.ok) {
-        const message = await response.text()
-        setError(message || 'Invalid credentials')
-        toast.error('Sign in failed: ' + (message || 'Invalid credentials'), { style: { background: '#fff', color: '#ef4444', fontWeight: 600 } })
-        return
+        body: JSON.stringify({ email, password: sha256(password) })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        login(data.user, data.token);
+        toast.success('Signed in successfully!', { style: { background: '#fff', color: '#22c55e', fontWeight: 600 } });
+        navigate(getDefaultRouteForRole(data?.user?.role), { replace: true });
+      } else {
+        const err = await res.text();
+        toast.error('Sign in failed: ' + err, { style: { background: '#fff', color: '#ef4444', fontWeight: 600 } });
       }
-
-      const data = await response.json()
-      const user = data?.user || data
-      const token = data?.token || null
-
-      if (!user) {
-        setError('Invalid response from server.')
-        return
-      }
-
-      login(user, token)
-      saveUserSession({
-        fullName: user.fullName || user.name || '',
-        email: user.studentEmail || user.email || email,
-      })
-      toast.success('Signed in successfully!', { style: { background: '#fff', color: '#22c55e', fontWeight: 600 } })
-      navigate(getDefaultRouteForRole(user?.role))
-    } catch {
-      setError('Unable to connect to the server. Please try again.')
-      toast.error('Sign in error: Unable to connect to the server.', { style: { background: '#fff', color: '#ef4444', fontWeight: 600 } })
+    } catch (err) {
+      toast.error('Sign in error: ' + err, { style: { background: '#fff', color: '#ef4444', fontWeight: 600 } });
     } finally {
-      setIsSubmitting(false)
+      setLoading(false);
     }
   }
 
@@ -144,19 +132,9 @@ export default function Login() {
               <button type="button" className="text-sm text-accent-orange/70 hover:text-accent-orange transition-colors duration-200">Forgot password?</button>
             </div>
 
-            {error && (
-              <div className="p-3 rounded-xl border border-red-200 bg-red-50 text-red-700 text-sm font-medium">
-                {error}
-              </div>
-            )}
-
             {/* Submit */}
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="btn-primary w-full py-3.5 px-4 bg-primary text-white font-bold rounded-2xl text-sm tracking-wide relative z-10 mt-2 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              {isSubmitting ? 'Signing In...' : 'Sign In'}
+            <button type="submit" className="btn-primary w-full py-3.5 px-4 bg-primary text-white font-bold rounded-2xl text-sm tracking-wide relative z-10 mt-2">
+              Sign In
             </button>
           </form>
 

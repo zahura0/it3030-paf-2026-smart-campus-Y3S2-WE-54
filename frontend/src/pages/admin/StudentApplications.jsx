@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import toast from 'react-hot-toast'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { apiFetch } from '../../utils/api.js'
@@ -108,8 +109,15 @@ export default function StudentApplications() {
 
       const sent = Boolean(data?.emailSent)
       const message = data?.emailMessage || ''
-      if ((newStatus === 'Approved' || newStatus === 'Rejected') && sent) {
-        toast.success(`Application ${newStatus.toLowerCase()} and email sent`)
+      if (newStatus === 'Approved' || newStatus === 'Rejected') {
+        if (sent) {
+          toast.success(message || `Application ${newStatus.toLowerCase()} and email submitted`)
+        } else {
+          toast((message || `Application ${newStatus.toLowerCase()} but email was not sent`), {
+            icon: '⚠️',
+            style: { background: '#fff', color: '#9a3412', fontWeight: 600 },
+          })
+        }
       } else {
         toast.success(`Application ${newStatus.toLowerCase()} successfully`)
       }
@@ -174,7 +182,7 @@ export default function StudentApplications() {
   return (
     <div className="space-y-6">
       {isApproving && (
-        <div className="fixed inset-0 z-[60] bg-black/35 backdrop-blur-[1px] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-60 bg-black/35 backdrop-blur-[1px] flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-xl border border-light-border px-6 py-5 flex items-center gap-3">
             <div className="w-6 h-6 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
             <p className="text-sm font-semibold text-primary">Approving student account...</p>
@@ -335,8 +343,8 @@ export default function StudentApplications() {
       </div>
 
       {/* Rejection Reason Modal */}
-      {rejectTarget && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={closeRejectModal}>
+      {rejectTarget && createPortal(
+        <div className="fixed inset-0 bg-black/45 backdrop-blur-sm z-300 flex items-center justify-center p-4" onClick={closeRejectModal}>
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full" onClick={(e) => e.stopPropagation()}>
             {!emailSent ? (
               <>
@@ -481,12 +489,13 @@ export default function StudentApplications() {
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* Approval Confirmation Modal */}
-      {approveTarget && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={closeApproveModal}>
+      {approveTarget && createPortal(
+        <div className="fixed inset-0 bg-black/45 backdrop-blur-sm z-300 flex items-center justify-center p-4" onClick={closeApproveModal}>
           <div className="bg-white rounded-2xl shadow-xl max-w-md w-full" onClick={(e) => e.stopPropagation()}>
             <div className="px-6 pt-6 pb-4">
               <div className="flex items-center gap-3 mb-1">
@@ -529,7 +538,8 @@ export default function StudentApplications() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

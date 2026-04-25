@@ -29,6 +29,8 @@ public class Resource {
     @Column(nullable = false)
     private String status;
 
+    private String imageUrl;
+
     public Long getId() {
         return id;
     }
@@ -91,5 +93,13 @@ public class Resource {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 }

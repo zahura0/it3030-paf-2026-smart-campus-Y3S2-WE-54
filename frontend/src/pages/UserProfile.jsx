@@ -1,13 +1,49 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { apiFetch } from '../utils/api.js';
+
+function mapBookingStatus(status) {
+  const normalized = (status || '').toUpperCase();
+  if (normalized === 'APPROVED') return 'Approved';
+  if (normalized === 'PENDING') return 'Pending';
+  if (normalized === 'CONFLICT') return 'Conflict';
+  if (normalized === 'COMPLETED') return 'Completed';
+  if (normalized === 'CANCELLED') return 'Cancelled';
+  return 'Pending';
+}
+
+function formatTime(value) {
+  if (!value) return '--:--';
+  return String(value).slice(0, 5);
+}
+
+function formatDateTimeLocal(date, time) {
+  if (!date) return '';
+  return `${date}T${formatTime(time)}`;
+}
+
+const initialIncidentForm = {
+  incidentOccurredAt: '',
+  description: '',
+  attachment: null,
+}
 
 export default function UserProfile() {
-  const { user, logout } = useAuth();
+  const { user, token, logout } = useAuth();
   const navigate = useNavigate();
   const [showIdCard, setShowIdCard] = useState(false);
+  const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const [activeSection, setActiveSection] = useState('profile');
+  const [reservationRows, setReservationRows] = useState([]);
+  const [isLoadingReservations, setIsLoadingReservations] = useState(false);
+  const [incidentRows, setIncidentRows] = useState([]);
+  const [showIncidentModal, setShowIncidentModal] = useState(false);
+  const [selectedReservation, setSelectedReservation] = useState(null);
+  const [incidentForm, setIncidentForm] = useState(initialIncidentForm);
+  const [isSubmittingIncident, setIsSubmittingIncident] = useState(false);
   const [notificationPrefs, setNotificationPrefs] = useState({
     bookingUpdates: true,
     incidentStatus: true,
@@ -28,7 +64,7 @@ export default function UserProfile() {
   };
 
   useEffect(() => {
-    if (!showIdCard) return;
+    if (!showIdCard && !showSignOutConfirm && !showIncidentModal) return;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -36,7 +72,69 @@ export default function UserProfile() {
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [showIdCard]);
+  }, [showIdCard, showIncidentModal, showSignOutConfirm]);
+
+  useEffect(() => {
+    if (!token) {
+      setReservationRows([]);
+      return;
+    }
+
+    const loadMyBookings = async () => {
+      try {
+        setIsLoadingReservations(true);
+        const res = await apiFetch('/api/bookings/my', { method: 'GET' }, token);
+        if (!res.ok) {
+          throw new Error(await res.text());
+        }
+
+        const data = await res.json();
+        const mapped = (Array.isArray(data) ? data : []).map((booking) => ({
+          bookingId: booking.id,
+          id: booking.bookingCode || `BK-${booking.id}`,
+          title: booking.resourceName || booking.resourceCode || 'Resource',
+          resourceCode: booking.resourceCode || '-',
+          reservationDate: booking.date || '-',
+          startTime: booking.startTime || '',
+          endTime: booking.endTime || '',
+          returnDate: booking.date || '-',
+          status: mapBookingStatus(booking.status),
+          timeRange: `${formatTime(booking.startTime)} - ${formatTime(booking.endTime)}`,
+        }));
+
+        setReservationRows(mapped);
+      } catch {
+        setReservationRows([]);
+      } finally {
+        setIsLoadingReservations(false);
+      }
+    };
+
+    loadMyBookings();
+  }, [token]);
+
+  useEffect(() => {
+    if (!token) {
+      setIncidentRows([]);
+      return;
+    }
+
+    const loadMyIncidents = async () => {
+      try {
+        const res = await apiFetch('/api/incidents/my', { method: 'GET' }, token);
+        if (!res.ok) {
+          throw new Error(await res.text());
+        }
+
+        const data = await res.json();
+        setIncidentRows(Array.isArray(data) ? data : []);
+      } catch {
+        setIncidentRows([]);
+      }
+    };
+
+    loadMyIncidents();
+  }, [token]);
 
   if (!user) {
     navigate('/login');
@@ -59,17 +157,86 @@ export default function UserProfile() {
     { label: 'Contact Number', value: user.contactNumber, icon: 'M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z' },
   ];
 
-  const reservationRows = [
-    { id: 'RES-231', title: 'Projector - Epson 4K', returnDate: '2026-04-21', status: 'Active' },
-    { id: 'RES-228', title: 'Computer Lab 2', returnDate: '2026-04-23', status: 'Upcoming' },
-    { id: 'RES-224', title: 'Networking Kit', returnDate: '2026-04-19', status: 'Returned' },
-    { id: 'RES-219', title: 'Lecture Hall A-301', returnDate: '2026-04-25', status: 'Upcoming' },
-  ];
-
   const reservationStatusColor = {
-    Active: 'bg-green-50 text-green-700 border-green-200',
-    Upcoming: 'bg-blue-50 text-blue-700 border-blue-200',
-    Returned: 'bg-gray-100 text-gray-600 border-gray-200',
+    Approved: 'bg-green-50 text-green-700 border-green-200',
+    Pending: 'bg-amber-50 text-amber-700 border-amber-200',
+    Conflict: 'bg-red-50 text-red-700 border-red-200',
+    Completed: 'bg-blue-50 text-blue-700 border-blue-200',
+    Cancelled: 'bg-gray-100 text-gray-600 border-gray-200',
+  };
+
+  const reportedBookingIds = new Set(incidentRows.map((incident) => incident.bookingId));
+
+  const openIncidentModal = (reservation) => {
+    setSelectedReservation(reservation);
+    setIncidentForm({
+      incidentOccurredAt: formatDateTimeLocal(reservation.reservationDate, reservation.startTime),
+      description: '',
+      attachment: null,
+    });
+    setShowIncidentModal(true);
+  };
+
+  const closeIncidentModal = () => {
+    if (isSubmittingIncident) return;
+    setShowIncidentModal(false);
+    setSelectedReservation(null);
+    setIncidentForm(initialIncidentForm);
+  };
+
+  const submitIncidentReport = async () => {
+    if (!selectedReservation) return;
+
+    if (!incidentForm.incidentOccurredAt || !incidentForm.description.trim()) {
+      toast.error('Please fill in the incident time and description.');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append(
+      'incident',
+      new Blob(
+        [
+          JSON.stringify({
+            bookingId: selectedReservation.bookingId,
+            incidentOccurredAt: incidentForm.incidentOccurredAt,
+            description: incidentForm.description.trim(),
+          }),
+        ],
+        { type: 'application/json' }
+      )
+    );
+
+    if (incidentForm.attachment) {
+      formData.append('attachment', incidentForm.attachment);
+    }
+
+    try {
+      setIsSubmittingIncident(true);
+      const res = await apiFetch(
+        '/api/incidents',
+        {
+          method: 'POST',
+          body: formData,
+        },
+        token,
+      );
+
+      if (!res.ok) {
+        throw new Error(await res.text());
+      }
+
+      const created = await res.json();
+      setIncidentRows((prev) => [created, ...prev]);
+      toast.success('Incident report submitted successfully.');
+      closeIncidentModal();
+    } catch (err) {
+      toast.error(`Failed to submit incident report: ${err.message}`);
+      setIsSubmittingIncident(false);
+      return;
+    }
+
+    setIsSubmittingIncident(false);
   };
 
   return (
@@ -203,7 +370,7 @@ export default function UserProfile() {
                   <h2 className="text-base font-bold text-red-500 mb-4">Sign Out</h2>
                   <p className="text-sm text-primary/50 mb-4">You will be signed out of your account and returned to the login page.</p>
                   <button
-                    onClick={() => { logout(); navigate('/login'); }}
+                    onClick={() => setShowSignOutConfirm(true)}
                     className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-red-500 text-sm font-semibold hover:bg-red-100 transition-colors"
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" /></svg>
@@ -292,20 +459,51 @@ export default function UserProfile() {
                       <tr className="bg-light-input/70 border-b border-light-border">
                         <th className="text-left px-4 py-3 text-xs font-semibold text-primary/45 uppercase tracking-wider">Reservation ID</th>
                         <th className="text-left px-4 py-3 text-xs font-semibold text-primary/45 uppercase tracking-wider">Title</th>
-                        <th className="text-left px-4 py-3 text-xs font-semibold text-primary/45 uppercase tracking-wider">Return Date</th>
+                        <th className="text-left px-4 py-3 text-xs font-semibold text-primary/45 uppercase tracking-wider">Date</th>
+                        <th className="text-left px-4 py-3 text-xs font-semibold text-primary/45 uppercase tracking-wider">Time</th>
                         <th className="text-left px-4 py-3 text-xs font-semibold text-primary/45 uppercase tracking-wider">Status</th>
+                        <th className="text-left px-4 py-3 text-xs font-semibold text-primary/45 uppercase tracking-wider">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-light-border">
+                      {isLoadingReservations && (
+                        <tr>
+                          <td colSpan={6} className="px-4 py-5 text-sm text-primary/50">Loading your reservations...</td>
+                        </tr>
+                      )}
+                      {!isLoadingReservations && reservationRows.length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="px-4 py-5 text-sm text-primary/50">No reservations found yet.</td>
+                        </tr>
+                      )}
                       {reservationRows.map((reservation) => (
                         <tr key={reservation.id} className="hover:bg-light-input/40 transition-colors">
                           <td className="px-4 py-3.5 text-sm font-mono text-primary/75">{reservation.id}</td>
                           <td className="px-4 py-3.5 text-sm font-semibold text-primary">{reservation.title}</td>
                           <td className="px-4 py-3.5 text-sm text-primary/70">{reservation.returnDate}</td>
+                          <td className="px-4 py-3.5 text-sm text-primary/70">{reservation.timeRange}</td>
                           <td className="px-4 py-3.5">
-                            <span className={`inline-flex px-2.5 py-1 rounded-full border text-xs font-semibold ${reservationStatusColor[reservation.status]}`}>
+                            <span className={`inline-flex px-2.5 py-1 rounded-full border text-xs font-semibold ${reservationStatusColor[reservation.status] || reservationStatusColor.Pending}`}>
                               {reservation.status}
                             </span>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            {reservation.status === 'Approved' ? (
+                              reportedBookingIds.has(reservation.bookingId) ? (
+                                <span className="inline-flex px-2.5 py-1 rounded-full border border-cyan-200 bg-cyan-50 text-cyan-700 text-xs font-semibold">
+                                  Reported
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={() => openIncidentModal(reservation)}
+                                  className="px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-red-600 text-xs font-semibold hover:bg-red-100 transition-colors"
+                                >
+                                  Incident Report
+                                </button>
+                              )
+                            ) : (
+                              <span className="text-xs text-primary/35">--</span>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -355,6 +553,151 @@ export default function UserProfile() {
                   className="px-5 py-2 rounded-xl bg-primary/8 text-primary text-sm font-semibold hover:bg-primary/15 transition-colors"
                 >
                   Close
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+        {showIncidentModal && selectedReservation && createPortal(
+          <div
+            className="fixed inset-0 z-300 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xl"
+            onClick={closeIncidentModal}
+          >
+            <div
+              className="relative bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-6 pt-6 pb-4 border-b border-primary/8">
+                <h2 className="text-lg font-bold text-primary">Create Incident Report</h2>
+                <p className="text-sm text-primary/50 mt-1">The student and reservation details are filled automatically from your approved booking.</p>
+              </div>
+
+              <div className="px-6 py-5 space-y-5 max-h-[75vh] overflow-y-auto">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-medium text-primary">Student Name</span>
+                    <input type="text" value={user.fullName || user.name || ''} readOnly className="w-full px-3 py-2.5 rounded-xl border border-light-border bg-light-input/70 text-sm text-primary/70" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-medium text-primary">Student ID</span>
+                    <input type="text" value={user.studentId || ''} readOnly className="w-full px-3 py-2.5 rounded-xl border border-light-border bg-light-input/70 text-sm text-primary/70" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-medium text-primary">Student Email</span>
+                    <input type="text" value={user.studentEmail || ''} readOnly className="w-full px-3 py-2.5 rounded-xl border border-light-border bg-light-input/70 text-sm text-primary/70" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-medium text-primary">Contact Number</span>
+                    <input type="text" value={user.contactNumber || ''} readOnly className="w-full px-3 py-2.5 rounded-xl border border-light-border bg-light-input/70 text-sm text-primary/70" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-medium text-primary">Reservation Code</span>
+                    <input type="text" value={selectedReservation.id} readOnly className="w-full px-3 py-2.5 rounded-xl border border-light-border bg-light-input/70 text-sm text-primary/70" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-medium text-primary">Resource</span>
+                    <input type="text" value={`${selectedReservation.title} (${selectedReservation.resourceCode})`} readOnly className="w-full px-3 py-2.5 rounded-xl border border-light-border bg-light-input/70 text-sm text-primary/70" />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-medium text-primary">Reservation Date</span>
+                    <input type="text" value={selectedReservation.returnDate} readOnly className="w-full px-3 py-2.5 rounded-xl border border-light-border bg-light-input/70 text-sm text-primary/70" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1.5 block text-sm font-medium text-primary">Reservation Time</span>
+                    <input type="text" value={selectedReservation.timeRange} readOnly className="w-full px-3 py-2.5 rounded-xl border border-light-border bg-light-input/70 text-sm text-primary/70" />
+                  </label>
+                </div>
+
+                <label className="block">
+                  <span className="mb-1.5 block text-sm font-medium text-primary">Incident Happened At</span>
+                  <input
+                    type="datetime-local"
+                    value={incidentForm.incidentOccurredAt}
+                    onChange={(e) => setIncidentForm((prev) => ({ ...prev, incidentOccurredAt: e.target.value }))}
+                    className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-1.5 block text-sm font-medium text-primary">Incident Description</span>
+                  <textarea
+                    rows={5}
+                    value={incidentForm.description}
+                    onChange={(e) => setIncidentForm((prev) => ({ ...prev, description: e.target.value }))}
+                    placeholder="Describe what happened, what was damaged, and anything important the team should know."
+                    className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm resize-none"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-1.5 block text-sm font-medium text-primary">Attachment Upload</span>
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    onChange={(e) => setIncidentForm((prev) => ({ ...prev, attachment: e.target.files?.[0] || null }))}
+                    className="w-full px-3 py-2.5 rounded-xl border border-light-border text-sm"
+                  />
+                  <p className="mt-1 text-xs text-primary/45">
+                    {incidentForm.attachment ? `Selected file: ${incidentForm.attachment.name}` : 'Optional. Upload a photo or document if it helps explain the issue.'}
+                  </p>
+                </label>
+              </div>
+
+              <div className="px-6 pb-6 flex gap-2">
+                <button
+                  onClick={closeIncidentModal}
+                  disabled={isSubmittingIncident}
+                  className="flex-1 px-4 py-2.5 rounded-xl border border-light-border text-primary/70 text-sm font-semibold hover:bg-light-input/50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={submitIncidentReport}
+                  disabled={isSubmittingIncident}
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 transition-colors disabled:opacity-60"
+                >
+                  {isSubmittingIncident ? 'Submitting...' : 'Submit Incident'}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+        {showSignOutConfirm && createPortal(
+          <div
+            className="fixed inset-0 z-300 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xl"
+            onClick={() => setShowSignOutConfirm(false)}
+          >
+            <div
+              className="relative bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-6 pt-6 pb-4 border-b border-primary/8">
+                <h2 className="text-lg font-bold text-primary">Confirm Sign Out</h2>
+                <p className="text-sm text-primary/50 mt-1">Are you sure you want to sign out from this account?</p>
+              </div>
+              <div className="px-6 py-5 flex gap-2">
+                <button
+                  onClick={() => setShowSignOutConfirm(false)}
+                  className="flex-1 px-4 py-2.5 rounded-xl border border-light-border text-primary/70 text-sm font-semibold hover:bg-light-input/50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    logout();
+                    setShowSignOutConfirm(false);
+                    navigate('/login');
+                  }}
+                  className="flex-1 px-4 py-2.5 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 transition-colors"
+                >
+                  Sign Out
                 </button>
               </div>
             </div>

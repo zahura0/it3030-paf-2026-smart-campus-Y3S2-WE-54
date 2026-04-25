@@ -1,195 +1,190 @@
-import { useState, useEffect } from 'react'
-import { apiFetch } from '../../utils/api'
-import { useAuth } from '../../context/AuthContext'
+import { useEffect, useMemo, useState } from 'react'
+import toast from 'react-hot-toast'
+import { useAuth } from '../../context/AuthContext.jsx'
+import { apiFetch } from '../../utils/api.js'
 
-const technicians = [
-  { id: 'TECH-001', name: 'Ruwan Jayasekara', specialty: 'IT Hardware' },
-  { id: 'TECH-002', name: 'Chamara Peris', specialty: 'Electrical / AV' },
-  { id: 'TECH-003', name: 'Nimal Bandara', specialty: 'Furniture & Facilities' },
-]
+const statusColor = {
+  OPEN: 'bg-red-50 text-red-700 border-red-200',
+  IN_PROGRESS: 'bg-amber-50 text-amber-700 border-amber-200',
+  RESOLVED: 'bg-green-50 text-green-700 border-green-200',
+  CLOSED: 'bg-gray-100 text-gray-600 border-gray-200',
+}
+
+function formatStatus(status) {
+  const normalized = (status || '').toUpperCase()
+  if (!normalized) return 'Open'
+  return normalized
+    .split('_')
+    .map((part) => part.charAt(0) + part.slice(1).toLowerCase())
+    .join(' ')
+}
+
+function formatDateTime(value) {
+  if (!value) return '-'
+  return value.replace('T', ' ').slice(0, 16)
+}
+
+function isImageAttachment(url) {
+  if (!url) return false
+  return /\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/i.test(url)
+}
 
 export default function IncidentTickets() {
   const { token } = useAuth()
+  const [search, setSearch] = useState('')
+  const [filterStatus, setFilterStatus] = useState('ALL')
   const [incidents, setIncidents] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [technicians, setTechnicians] = useState([])
   const [selectedIncident, setSelectedIncident] = useState(null)
-  const [showModal, setShowModal] = useState(false)
-  const [filterStatus, setFilterStatus] = useState('All')
-  const [newNote, setNewNote] = useState('')
+  const [selectedTechnicianId, setSelectedTechnicianId] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+  const [isAssigningTechnician, setIsAssigningTechnician] = useState(false)
+  const [loadError, setLoadError] = useState('')
+  const [attachmentModalUrl, setAttachmentModalUrl] = useState('')
 
   useEffect(() => {
-    fetchIncidents()
-  }, [])
+    if (!token) {
+      setIncidents([])
+      return
+    }
 
-  const fetchIncidents = async () => {
-    try {
-      setLoading(true)
-      const response = await apiFetch('/api/incidents', {}, token)
-      if (response.ok) {
-        const data = await response.json()
-        setIncidents(data)
-      } else {
-        setError('Failed to fetch incidents')
+    const loadIncidents = async () => {
+      try {
+        setIsLoading(true)
+        setLoadError('')
+        const res = await apiFetch('/api/incidents', { method: 'GET' }, token)
+        if (!res.ok) {
+          throw new Error(await res.text())
+        }
+
+        const data = await res.json()
+        setIncidents(Array.isArray(data) ? data : [])
+      } catch (err) {
+        setIncidents([])
+        setLoadError(err.message || 'Failed to load incidents')
+      } finally {
+        setIsLoading(false)
       }
+    }
+
+    loadIncidents()
+  }, [token])
+
+  useEffect(() => {
+    if (!token) {
+      setTechnicians([])
+      return
+    }
+
+    const loadTechnicians = async () => {
+      try {
+        const res = await apiFetch('/api/incidents/technicians', { method: 'GET' }, token)
+        if (!res.ok) {
+          throw new Error(await res.text())
+        }
+
+        const data = await res.json()
+        setTechnicians(Array.isArray(data) ? data : [])
+      } catch {
+        setTechnicians([])
+      }
+    }
+
+    loadTechnicians()
+  }, [token])
+
+  useEffect(() => {
+    if (!selectedIncident) {
+      setSelectedTechnicianId('')
+      return
+    }
+
+    setSelectedTechnicianId(String(selectedIncident.assignedTechnicianUserId || ''))
+  }, [selectedIncident])
+
+  const assignTechnician = async () => {
+    if (!selectedIncident || !selectedTechnicianId) {
+      toast.error('Please select a technician to assign.')
+      return
+    }
+
+    try {
+      setIsAssigningTechnician(true)
+      const res = await apiFetch(
+        `/api/incidents/${selectedIncident.id}/assign`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ technicianUserId: Number(selectedTechnicianId) }),
+        },
+        token,
+      )
+
+      if (!res.ok) {
+        throw new Error(await res.text())
+      }
+
+      const updated = await res.json()
+      setIncidents((prev) => prev.map((incident) => (incident.id === updated.id ? updated : incident)))
+      setSelectedIncident(updated)
+      toast.success('Technician assigned successfully.')
     } catch (err) {
-      setError('Error fetching incidents')
+      toast.error(`Failed to assign technician: ${err.message}`)
     } finally {
-      setLoading(false)
+      setIsAssigningTechnician(false)
     }
   }
 
-  const filtered = incidents.filter((t) => {
-    const q = search.toLowerCase()
-    const matchSearch =
-      t.studentName.toLowerCase().includes(q) ||
-      t.studentId.toLowerCase().includes(q) ||
-      t.resourceId.toLowerCase().includes(q) ||
-      t.resourceName.toLowerCase().includes(q)
-    const matchStatus = filterStatus === 'All' || t.status === filterStatus
-    return matchSearch && matchStatus
-  })
+  const filtered = useMemo(() => {
+    const query = search.toLowerCase()
+    return incidents.filter((incident) => {
+      const status = (incident.status || '').toUpperCase()
+      const matchesStatus = filterStatus === 'ALL' || status === filterStatus
+      const matchesSearch =
+        !query ||
+        (incident.studentName || '').toLowerCase().includes(query) ||
+        (incident.studentId || '').toLowerCase().includes(query) ||
+        (incident.resourceCode || '').toLowerCase().includes(query) ||
+        (incident.resourceName || '').toLowerCase().includes(query) ||
+        (incident.incidentCode || '').toLowerCase().includes(query)
 
-  const updateStatus = async (id, newStatus) => {
-    try {
-      const response = await apiFetch(`/api/incidents/${id}/status`, {
-        method: 'PUT',
-        body: JSON.stringify({ status: newStatus })
-      }, token)
-      if (response.ok) {
-        setIncidents(incidents.map((t) => (t.id === id ? { ...t, status: newStatus } : t)))
-        if (selectedIncident?.id === id) setSelectedIncident((prev) => ({ ...prev, status: newStatus }))
-      }
-    } catch (err) {
-      console.error('Error updating status:', err)
-    }
-  }
+      return matchesStatus && matchesSearch
+    })
+  }, [filterStatus, incidents, search])
 
-  const assignTechnician = async (id, techId) => {
-    try {
-      const response = await apiFetch(`/api/incidents/${id}/technician`, {
-        method: 'PUT',
-        body: JSON.stringify({ technicianId: techId })
-      }, token)
-      if (response.ok) {
-        const tech = technicians.find((t) => t.id === techId)
-        setIncidents(incidents.map((t) => (t.id === id ? { ...t, assignedTechnician: techId } : t)))
-        if (selectedIncident?.id === id) setSelectedIncident((prev) => ({ ...prev, assignedTechnician: techId }))
-      }
-    } catch (err) {
-      console.error('Error assigning technician:', err)
-    }
-  }
-
-  const addTechnicianNote = async (id) => {
-    if (!newNote.trim()) return
-    try {
-      const tech = technicians.find((t) => t.id === selectedIncident.assignedTechnician)
-      const entry = { 
-        author: tech?.name || 'Admin', 
-        note: newNote.trim(),
-        date: new Date().toISOString()
-      }
-      
-      const response = await apiFetch(`/api/incidents/${id}/notes`, {
-        method: 'POST',
-        body: JSON.stringify(entry)
-      }, token)
-      
-      if (response.ok) {
-        setIncidents(incidents.map((t) => (t.id === id ? { ...t, technicianNotes: [...t.technicianNotes, entry] } : t)))
-        setSelectedIncident((prev) => ({ ...prev, technicianNotes: [...prev.technicianNotes, entry] }))
-        setNewNote('')
-      }
-    } catch (err) {
-      console.error('Error adding note:', err)
-    }
-  }
-
-  const openCount = incidents.filter((t) => t.status === 'Open').length
-  const inProgressCount = incidents.filter((t) => t.status === 'In Progress').length
-  const resolvedCount = incidents.filter((t) => t.status === 'Resolved').length
-  const closedCount = incidents.filter((t) => t.status === 'Closed').length
-
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="text-center py-10">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-          <p className="text-gray-500 mt-2">Loading incidents...</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className="space-y-6">
-        <div className="text-center py-10">
-          <p className="text-red-500">{error}</p>
-          <button onClick={fetchIncidents} className="mt-2 px-4 py-2 bg-primary text-white rounded-lg">
-            Retry
-          </button>
-        </div>
-      </div>
-    )
-  }
+  const counts = useMemo(() => ({
+    OPEN: incidents.filter((incident) => (incident.status || '').toUpperCase() === 'OPEN').length,
+    IN_PROGRESS: incidents.filter((incident) => (incident.status || '').toUpperCase() === 'IN_PROGRESS').length,
+    RESOLVED: incidents.filter((incident) => (incident.status || '').toUpperCase() === 'RESOLVED').length,
+    CLOSED: incidents.filter((incident) => (incident.status || '').toUpperCase() === 'CLOSED').length,
+  }), [incidents])
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Incident Tickets</h1>
-        <p className="text-gray-500 mt-1">Manage damage reports and incident tickets raised by students</p>
+        <p className="text-gray-500 mt-1">Review incident reports submitted by students for approved reservations.</p>
       </div>
 
-      {/* Stats Row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-gray-100 p-4 flex items-center gap-3 shadow-sm">
-          <div className="w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center">
-            <svg className="w-5 h-5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" /></svg>
+        {[
+          { key: 'OPEN', label: 'Open', value: counts.OPEN, tone: 'bg-red-50 text-red-700' },
+          { key: 'IN_PROGRESS', label: 'In Progress', value: counts.IN_PROGRESS, tone: 'bg-amber-50 text-amber-700' },
+          { key: 'RESOLVED', label: 'Resolved', value: counts.RESOLVED, tone: 'bg-green-50 text-green-700' },
+          { key: 'CLOSED', label: 'Closed', value: counts.CLOSED, tone: 'bg-gray-100 text-gray-600' },
+        ].map((item) => (
+          <div key={item.key} className="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
+            <div className={`inline-flex rounded-lg px-3 py-1 text-xs font-semibold ${item.tone}`}>{item.label}</div>
+            <p className="mt-3 text-2xl font-bold text-gray-900">{item.value}</p>
           </div>
-          <div>
-            <p className="text-2xl font-bold text-gray-900">{openCount}</p>
-            <p className="text-xs text-gray-500">Open</p>
-          </div>
-        </div>
-        <div className="bg-white rounded-xl border border-gray-100 p-4 flex items-center gap-3 shadow-sm">
-          <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center">
-            <svg className="w-5 h-5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182" /></svg>
-          </div>
-          <div>
-            <p className="text-2xl font-bold text-gray-900">{inProgressCount}</p>
-            <p className="text-xs text-gray-500">In Progress</p>
-          </div>
-        </div>
-        <div className="bg-white rounded-xl border border-gray-100 p-4 flex items-center gap-3 shadow-sm">
-          <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center">
-            <svg className="w-5 h-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
-          </div>
-          <div>
-            <p className="text-2xl font-bold text-gray-900">{resolvedCount}</p>
-            <p className="text-xs text-gray-500">Resolved</p>
-          </div>
-        </div>
-        <div className="bg-white rounded-xl border border-gray-100 p-4 flex items-center gap-3 shadow-sm">
-          <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center">
-            <svg className="w-5 h-5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m6 4.125l2.25 2.25m0 0 2.25-2.25M12 13.875V7.5m0 0H9.75m2.25 0h2.25" /></svg>
-          </div>
-          <div>
-            <p className="text-2xl font-bold text-gray-900">{closedCount}</p>
-            <p className="text-xs text-gray-500">Closed</p>
-          </div>
-        </div>
+        ))}
       </div>
 
-      {/* Search & Filter */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
           <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
           <input
             type="text"
-            placeholder="Search by student name, ID, or resource ID..."
+            placeholder="Search by incident code, student, or resource..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
@@ -200,316 +195,197 @@ export default function IncidentTickets() {
           onChange={(e) => setFilterStatus(e.target.value)}
           className="px-4 py-2 rounded-lg border border-gray-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
         >
-          <option value="All">All Status</option>
-          <option value="Open">Open</option>
-          <option value="In Progress">In Progress</option>
-          <option value="Resolved">Resolved</option>
-          <option value="Closed">Closed</option>
+          <option value="ALL">All Statuses</option>
+          <option value="OPEN">Open</option>
+          <option value="IN_PROGRESS">In Progress</option>
+          <option value="RESOLVED">Resolved</option>
+          <option value="CLOSED">Closed</option>
         </select>
       </div>
 
-      {/* Incident Table */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm min-w-220">
             <thead>
               <tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider">
                 <th className="px-5 py-3 text-left font-semibold">Ticket</th>
                 <th className="px-5 py-3 text-left font-semibold">Student</th>
                 <th className="px-5 py-3 text-left font-semibold">Resource</th>
-                <th className="px-5 py-3 text-left font-semibold">Type</th>
-                <th className="px-5 py-3 text-left font-semibold">Severity</th>
-                <th className="px-5 py-3 text-left font-semibold hidden lg:table-cell">Assigned To</th>
-                <th className="px-5 py-3 text-left font-semibold">Date</th>
+                <th className="px-5 py-3 text-left font-semibold">Occurred At</th>
+                <th className="px-5 py-3 text-left font-semibold">Reported At</th>
                 <th className="px-5 py-3 text-left font-semibold">Status</th>
                 <th className="px-5 py-3 text-left font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {filtered.length === 0 ? (
+              {isLoading && (
                 <tr>
-                  <td colSpan={9} className="text-center py-10 text-gray-400">No incidents found</td>
+                  <td colSpan={7} className="px-5 py-8 text-center text-gray-400">Loading incidents...</td>
                 </tr>
-              ) : (
-                filtered.map((t) => (
-                  <tr key={t.id} className="hover:bg-gray-50/60 transition-colors">
-                    <td className="px-5 py-3 font-mono text-xs text-gray-600">INC-{String(t.id).padStart(4, '0')}</td>
-                    <td className="px-5 py-3">
-                      <div className="font-medium text-gray-900">{t.studentName}</div>
-                      <div className="text-xs text-gray-400">{t.studentId}</div>
-                    </td>
-                    <td className="px-5 py-3">
-                      <div className="text-gray-800">{t.resourceName}</div>
-                      <div className="text-xs text-gray-400 font-mono">{t.resourceId}</div>
-                    </td>
-                    <td className="px-5 py-3 text-gray-700">{t.incidentType}</td>
-                    <td className="px-5 py-3">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${severityColor[t.severity]}`}>
-                        {t.severity}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3 hidden lg:table-cell">
-                      {t.assignedTechnician ? (
-                        <div>
-                          <div className="text-xs font-medium text-gray-800">{technicians.find((tc) => tc.id === t.assignedTechnician)?.name}</div>
-                          <div className="text-[10px] text-gray-400">{technicians.find((tc) => tc.id === t.assignedTechnician)?.specialty}</div>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-gray-400 italic">Unassigned</span>
-                      )}
-                    </td>
-                    <td className="px-5 py-3 text-gray-500 whitespace-nowrap">{t.reportedDate}</td>
-                    <td className="px-5 py-3">
-                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusColor[t.status]}`}>
-                        {t.status === 'InProgress' ? 'In Progress' : t.status}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3">
-                      <div className="flex gap-1">
-                        <button
-                          onClick={() => setSelectedIncident(t)}
-                          className="px-2.5 py-1 rounded-lg text-xs font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
-                        >
-                          View
-                        </button>
-                        {t.status === 'Open' && (
-                          <button
-                            onClick={() => updateStatus(t.id, 'InProgress')}
-                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors"
-                          >
-                            Start
-                          </button>
-                        )}
-                        {t.status === 'InProgress' && (
-                          <button
-                            onClick={() => updateStatus(t.id, 'Resolved')}
-                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-green-50 text-green-700 hover:bg-green-100 transition-colors"
-                          >
-                            Resolve
-                          </button>
-                        )}
-                        {t.status === 'Resolved' && (
-                          <button
-                            onClick={() => updateStatus(t.id, 'Closed')}
-                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors"
-                          >
-                            Close
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
               )}
+              {!isLoading && loadError && (
+                <tr>
+                  <td colSpan={7} className="px-5 py-8 text-center text-red-500">{loadError}</td>
+                </tr>
+              )}
+              {!isLoading && !loadError && filtered.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-5 py-8 text-center text-gray-400">No incidents found</td>
+                </tr>
+              )}
+              {!isLoading && !loadError && filtered.map((incident) => (
+                <tr key={incident.id} className="hover:bg-gray-50/60 transition-colors">
+                  <td className="px-5 py-3 font-mono text-xs text-gray-600">{incident.incidentCode || `INC-${incident.id}`}</td>
+                  <td className="px-5 py-3">
+                    <div className="font-medium text-gray-900">{incident.studentName}</div>
+                    <div className="text-xs text-gray-400">{incident.studentId}</div>
+                  </td>
+                  <td className="px-5 py-3">
+                    <div className="text-gray-800">{incident.resourceName}</div>
+                    <div className="text-xs text-gray-400 font-mono">{incident.resourceCode}</div>
+                  </td>
+                  <td className="px-5 py-3 text-gray-500 whitespace-nowrap">{formatDateTime(incident.incidentOccurredAt)}</td>
+                  <td className="px-5 py-3 text-gray-500 whitespace-nowrap">{formatDateTime(incident.reportedAt)}</td>
+                  <td className="px-5 py-3">
+                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusColor[(incident.status || '').toUpperCase()] || statusColor.OPEN}`}>
+                      {formatStatus(incident.status)}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3">
+                    <button
+                      onClick={() => setSelectedIncident(incident)}
+                      className="px-2.5 py-1 rounded-lg text-xs font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
+                    >
+                      View
+                    </button>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Detail Modal */}
       {selectedIncident && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setSelectedIncident(null)}>
-          <div
-            className="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[85vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-sm text-gray-500">INC-{String(selectedIncident.id).padStart(4, '0')}</span>
-                <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusColor[selectedIncident.status]}`}>
-                    {selectedIncident.status === 'InProgress' ? 'In Progress' : selectedIncident.status}
-                </span>
-                <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${severityColor[selectedIncident.severity]}`}>
-                  {selectedIncident.severity}
-                </span>
+          <div className="bg-white rounded-2xl shadow-xl max-w-3xl w-full max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 sticky top-0 bg-white rounded-t-2xl z-10">
+              <div>
+                <p className="text-xs font-mono text-gray-400">{selectedIncident.incidentCode || `INC-${selectedIncident.id}`}</p>
+                <h2 className="text-base font-bold text-gray-900 mt-1">{selectedIncident.resourceName}</h2>
               </div>
-              <button onClick={() => setSelectedIncident(null)} className="text-gray-400 hover:text-gray-600 transition-colors">
+              <button onClick={() => setSelectedIncident(null)} className="text-gray-400 hover:text-gray-600">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
               </button>
             </div>
 
-            {/* Modal Body */}
             <div className="px-6 py-5 space-y-5">
-              {/* Student Details */}
+              <div className="flex items-center gap-2">
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusColor[(selectedIncident.status || '').toUpperCase()] || statusColor.OPEN}`}>
+                  {formatStatus(selectedIncident.status)}
+                </span>
+                <span className="text-xs text-gray-400">Booking {selectedIncident.bookingCode}</span>
+              </div>
+
               <div>
-                <h3 className="text-xs font-semibold uppercase text-gray-400 tracking-wider mb-2">Student Details</h3>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-gray-50 rounded-lg p-3">
-                    <p className="text-xs text-gray-400">Full Name</p>
-                    <p className="text-sm font-medium text-gray-900">{selectedIncident.studentName}</p>
+                <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Assign Technician</h3>
+                <div className="rounded-xl border border-gray-100 bg-gray-50 p-4">
+                  <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-2">
+                    <select
+                      value={selectedTechnicianId}
+                      onChange={(e) => setSelectedTechnicianId(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    >
+                      <option value="">Select technician</option>
+                      {technicians.map((technician) => (
+                        <option key={technician.id} value={technician.id}>
+                          {technician.fullName} ({technician.studentEmail})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      onClick={assignTechnician}
+                      disabled={isAssigningTechnician || !selectedTechnicianId}
+                      className="px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isAssigningTechnician ? 'Assigning...' : 'Assign'}
+                    </button>
                   </div>
-                  <div className="bg-gray-50 rounded-lg p-3">
-                    <p className="text-xs text-gray-400">Student ID</p>
-                    <p className="text-sm font-medium text-gray-900">{selectedIncident.studentId}</p>
-                  </div>
-                  <div className="bg-gray-50 rounded-lg p-3">
-                    <p className="text-xs text-gray-400">Email</p>
-                    <p className="text-sm font-medium text-gray-900">{selectedIncident.studentEmail}</p>
-                  </div>
-                  <div className="bg-gray-50 rounded-lg p-3">
-                    <p className="text-xs text-gray-400">Faculty</p>
-                    <p className="text-sm font-medium text-gray-900">
-                      <span className={`px-2 py-0.5 rounded-full text-xs ${facultyBadge[selectedIncident.faculty]}`}>{selectedIncident.faculty}</span>
+                  {selectedIncident.assignedTechnicianName ? (
+                    <p className="mt-2 text-xs text-gray-600">
+                      Currently assigned: {selectedIncident.assignedTechnicianName}
+                      {selectedIncident.assignedTechnicianEmail ? ` (${selectedIncident.assignedTechnicianEmail})` : ''}
+                      {selectedIncident.assignedAt ? ` on ${formatDateTime(selectedIncident.assignedAt)}` : ''}
                     </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Resource Details */}
-              <div>
-                <h3 className="text-xs font-semibold uppercase text-gray-400 tracking-wider mb-2">Resource Details</h3>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-gray-50 rounded-lg p-3">
-                    <p className="text-xs text-gray-400">Resource ID</p>
-                    <p className="text-sm font-medium font-mono text-gray-900">{selectedIncident.resourceId}</p>
-                  </div>
-                  <div className="bg-gray-50 rounded-lg p-3">
-                    <p className="text-xs text-gray-400">Resource Name</p>
-                    <p className="text-sm font-medium text-gray-900">{selectedIncident.resourceName}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Incident Details */}
-              <div>
-                <h3 className="text-xs font-semibold uppercase text-gray-400 tracking-wider mb-2">Incident Details</h3>
-                <div className="bg-gray-50 rounded-lg p-3 space-y-2">
-                  <div className="flex items-center gap-3 text-sm">
-                    <span className="text-gray-400">Type:</span>
-                    <span className="font-medium text-gray-800">{selectedIncident.incidentType}</span>
-                  </div>
-                  <div className="flex items-center gap-3 text-sm">
-                    <span className="text-gray-400">Reported:</span>
-                    <span className="font-medium text-gray-800">{selectedIncident.reportedDate}</span>
-                  </div>
-                  <div className="pt-1">
-                    <p className="text-gray-400 text-sm mb-1">Description:</p>
-                    <p className="text-sm text-gray-800 leading-relaxed">{selectedIncident.description}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Attached Images */}
-              <div>
-                <h3 className="text-xs font-semibold uppercase text-gray-400 tracking-wider mb-2">Attached Evidence ({selectedIncident.images.length})</h3>
-                <div className="grid grid-cols-3 gap-3">
-                  {selectedIncident.images.map((img, i) => (
-                    <div key={i} className="bg-gray-100 rounded-lg aspect-square flex flex-col items-center justify-center border-2 border-dashed border-gray-200">
-                      <svg className="w-8 h-8 text-gray-300 mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909M3.75 21h16.5A2.25 2.25 0 0 0 22.5 18.75V5.25A2.25 2.25 0 0 0 20.25 3H3.75A2.25 2.25 0 0 0 1.5 5.25v13.5A2.25 2.25 0 0 0 3.75 21Z" /></svg>
-                      <span className="text-xs text-gray-400 px-2 text-center truncate w-full">{img}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Technician Assignment */}
-              <div>
-                <h3 className="text-xs font-semibold uppercase text-gray-400 tracking-wider mb-2">Technician Assignment</h3>
-                <div className="bg-gray-50 rounded-lg p-3">
-                  <select
-                    value={selectedIncident.assignedTechnician || ''}
-                    onChange={(e) => assignTechnician(selectedIncident.id, e.target.value || null)}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                  >
-                    <option value="">— Select Technician —</option>
-                    {technicians.map((tc) => (
-                      <option key={tc.id} value={tc.id}>{tc.name} ({tc.specialty})</option>
-                    ))}
-                  </select>
-                  {selectedIncident.assignedTechnician && (
-                    <div className="mt-2 flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-cyan-100 flex items-center justify-center">
-                        <span className="text-xs font-bold text-cyan-700">
-                          {technicians.find((tc) => tc.id === selectedIncident.assignedTechnician)?.name?.charAt(0)}
-                        </span>
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-gray-800">
-                          {technicians.find((tc) => tc.id === selectedIncident.assignedTechnician)?.name}
-                        </p>
-                        <p className="text-xs text-gray-400">
-                          {technicians.find((tc) => tc.id === selectedIncident.assignedTechnician)?.specialty}
-                        </p>
-                      </div>
-                    </div>
+                  ) : (
+                    <p className="mt-2 text-xs text-gray-400">No technician assigned yet.</p>
                   )}
                 </div>
               </div>
 
-              {/* Technician Update Log */}
-              <div>
-                <h3 className="text-xs font-semibold uppercase text-gray-400 tracking-wider mb-2">
-                  Technician Updates ({selectedIncident.technicianNotes.length})
-                </h3>
-                {selectedIncident.technicianNotes.length > 0 ? (
-                  <div className="space-y-2 mb-3">
-                    {selectedIncident.technicianNotes.map((note, i) => (
-                      <div key={i} className="bg-gray-50 rounded-lg p-3 border-l-3 border-cyan-400">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-xs font-semibold text-gray-700">{note.author}</span>
-                          <span className="text-[10px] text-gray-400">{note.date}</span>
-                        </div>
-                        <p className="text-sm text-gray-700 leading-relaxed">{note.note}</p>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-xs text-gray-400 italic mb-3">No technician updates yet</p>
-                )}
-                {selectedIncident.assignedTechnician && selectedIncident.status !== 'Closed' && (
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={newNote}
-                      onChange={(e) => setNewNote(e.target.value)}
-                      placeholder="Add technician update note..."
-                      className="flex-1 px-3 py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                      onKeyDown={(e) => e.key === 'Enter' && addTechnicianNote(selectedIncident.id)}
-                    />
-                    <button
-                      onClick={() => addTechnicianNote(selectedIncident.id)}
-                      className="px-3 py-2 rounded-lg text-sm font-medium bg-cyan-600 text-white hover:bg-cyan-700 transition-colors"
-                    >
-                      Add
-                    </button>
-                  </div>
-                )}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <p className="text-[10px] text-gray-400 uppercase font-semibold">Student</p>
+                  <p className="text-sm font-medium text-gray-800 mt-0.5">{selectedIncident.studentName}</p>
+                  <p className="text-xs text-gray-500 mt-1">{selectedIncident.studentId}</p>
+                  <p className="text-xs text-gray-500">{selectedIncident.studentEmail}</p>
+                </div>
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <p className="text-[10px] text-gray-400 uppercase font-semibold">Contact</p>
+                  <p className="text-sm font-medium text-gray-800 mt-0.5">{selectedIncident.contactNumber}</p>
+                  <p className="text-xs text-gray-500 mt-1">{selectedIncident.faculty}</p>
+                </div>
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <p className="text-[10px] text-gray-400 uppercase font-semibold">Incident Happened At</p>
+                  <p className="text-sm font-medium text-gray-800 mt-0.5">{formatDateTime(selectedIncident.incidentOccurredAt)}</p>
+                </div>
+                <div className="bg-gray-50 rounded-lg p-3">
+                  <p className="text-[10px] text-gray-400 uppercase font-semibold">Reported At</p>
+                  <p className="text-sm font-medium text-gray-800 mt-0.5">{formatDateTime(selectedIncident.reportedAt)}</p>
+                </div>
               </div>
 
-              {/* Status Actions */}
-              <div className="flex gap-2 pt-2">
-                {selectedIncident.status === 'Open' && (
-                  <button
-                    onClick={() => updateStatus(selectedIncident.id, 'InProgress')}
-                    className="px-4 py-2 rounded-lg text-sm font-medium bg-amber-500 text-white hover:bg-amber-600 transition-colors"
-                  >
-                    Mark In Progress
-                  </button>
-                )}
-                {selectedIncident.status === 'InProgress' && (
-                  <button
-                    onClick={() => updateStatus(selectedIncident.id, 'Resolved')}
-                    className="px-4 py-2 rounded-lg text-sm font-medium bg-green-600 text-white hover:bg-green-700 transition-colors"
-                  >
-                    Mark Resolved
-                  </button>
-                )}
-                {selectedIncident.status === 'Resolved' && (
-                  <button
-                    onClick={() => updateStatus(selectedIncident.id, 'Closed')}
-                    className="px-4 py-2 rounded-lg text-sm font-medium bg-gray-600 text-white hover:bg-gray-700 transition-colors"
-                  >
-                    Close Ticket
-                  </button>
-                )}
-                <button
-                  onClick={() => setSelectedIncident(null)}
-                  className="px-4 py-2 rounded-lg text-sm font-medium border border-gray-200 text-gray-600 hover:bg-gray-50 transition-colors"
-                >
-                  Close
-                </button>
+              <div>
+                <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Description</h3>
+                <div className="rounded-xl border border-gray-100 bg-gray-50 p-4 text-sm text-gray-700 leading-relaxed">
+                  {selectedIncident.description}
+                </div>
               </div>
+
+              <div>
+                <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Attachment</h3>
+                {selectedIncident.attachmentUrl ? (
+                  <button
+                    onClick={() => setAttachmentModalUrl(selectedIncident.attachmentUrl)}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary/8 text-primary text-sm font-semibold hover:bg-primary/12 transition-colors"
+                  >
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V11.25m-7.5-7.5H21m0 0v7.5m0-7.5L10.5 14.25" /></svg>
+                    View Attachment
+                  </button>
+                ) : (
+                  <p className="text-sm text-gray-400">No attachment uploaded.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {attachmentModalUrl && (
+        <div className="fixed inset-0 bg-black/55 z-60 flex items-center justify-center p-4" onClick={() => setAttachmentModalUrl('')}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-5xl w-full max-h-[90vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
+              <h3 className="text-sm font-bold text-gray-900">Incident Attachment Preview</h3>
+              <button onClick={() => setAttachmentModalUrl('')} className="text-gray-400 hover:text-gray-600">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+              </button>
+            </div>
+            <div className="p-4 bg-gray-50 h-[75vh] overflow-auto flex items-center justify-center">
+              {isImageAttachment(attachmentModalUrl) ? (
+                <img src={attachmentModalUrl} alt="Incident attachment" className="max-h-full max-w-full object-contain rounded-lg" />
+              ) : (
+                <iframe title="Incident attachment preview" src={attachmentModalUrl} className="w-full h-full rounded-lg border border-gray-200 bg-white" />
+              )}
             </div>
           </div>
         </div>

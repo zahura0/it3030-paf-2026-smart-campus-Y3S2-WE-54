@@ -6,6 +6,7 @@ import com.smartcampus.campusops.model.User;
 import com.smartcampus.campusops.repository.BookingRepository;
 import com.smartcampus.campusops.repository.ResourceRepository;
 import com.smartcampus.campusops.repository.UserRepository;
+import com.smartcampus.campusops.service.BookingEmailService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -26,15 +27,18 @@ public class BookingController {
     private final BookingRepository bookingRepository;
     private final ResourceRepository resourceRepository;
     private final UserRepository userRepository;
+    private final BookingEmailService bookingEmailService;
 
     public BookingController(
             BookingRepository bookingRepository,
             ResourceRepository resourceRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            BookingEmailService bookingEmailService
     ) {
         this.bookingRepository = bookingRepository;
         this.resourceRepository = resourceRepository;
         this.userRepository = userRepository;
+        this.bookingEmailService = bookingEmailService;
     }
 
     @GetMapping
@@ -163,6 +167,7 @@ public class BookingController {
         }
 
         Booking booking = bookingOpt.get();
+        String previousStatus = booking.getStatus();
         booking.setStatus(status);
 
         String note = normalize(request.adminNote());
@@ -170,7 +175,13 @@ public class BookingController {
             booking.setAdminNote(note);
         }
 
-        return ResponseEntity.ok(bookingRepository.save(booking));
+        Booking savedBooking = bookingRepository.save(booking);
+
+        if (!"APPROVED".equalsIgnoreCase(previousStatus) && "APPROVED".equalsIgnoreCase(status)) {
+            bookingEmailService.sendBookingApprovedEmail(savedBooking);
+        }
+
+        return ResponseEntity.ok(savedBooking);
     }
 
     private String generateBookingCode() {

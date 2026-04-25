@@ -3,6 +3,7 @@ package com.smartcampus.campusops.service;
 import com.cloudinary.Cloudinary;
 import com.smartcampus.campusops.model.User;
 import com.smartcampus.campusops.repository.UserRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -29,6 +30,32 @@ public class UserService {
     private Cloudinary cloudinary;
 
     public User registerUser(User user, MultipartFile idCardImage) throws IOException {
+        String email = user.getStudentEmail() == null ? "" : user.getStudentEmail().trim().toLowerCase();
+        String studentId = user.getStudentId() == null ? "" : user.getStudentId().trim().toUpperCase();
+
+        if (email.isBlank()) {
+            throw new IllegalArgumentException("Student email is required.");
+        }
+
+        if (studentId.isBlank()) {
+            throw new IllegalArgumentException("Student ID is required.");
+        }
+
+        if (idCardImage == null || idCardImage.isEmpty()) {
+            throw new IllegalArgumentException("Student ID image is required.");
+        }
+
+        if (userRepository.existsByStudentEmail(email)) {
+            throw new IllegalArgumentException("This email is already registered. Please sign in or use another email.");
+        }
+
+        if (userRepository.existsByStudentId(studentId)) {
+            throw new IllegalArgumentException("This student ID is already registered.");
+        }
+
+        user.setStudentEmail(email);
+        user.setStudentId(studentId);
+
         // Upload image to Cloudinary
         Map<String, Object> uploadResult = cloudinary.uploader().upload(idCardImage.getBytes(), Map.of());
         String imageUrl = uploadResult.get("secure_url").toString();
@@ -38,7 +65,11 @@ public class UserService {
         }
         user.setApplicationStatus("PENDING");
         user.setAccountStatus("PENDING");
-        return userRepository.save(user);
+        try {
+            return userRepository.save(user);
+        } catch (DataIntegrityViolationException ex) {
+            throw new IllegalArgumentException("An account with this email or student ID already exists.");
+        }
     }
 
     public User login(String email, String password) {
@@ -111,3 +142,4 @@ public class UserService {
         }
     }
 }
+
