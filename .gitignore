@@ -1,5 +1,4 @@
 # Environment and local config (security)
-.env
 application-local.yaml
 # Compiled class file
 *.class
@@ -33,3 +32,4 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+config.bat

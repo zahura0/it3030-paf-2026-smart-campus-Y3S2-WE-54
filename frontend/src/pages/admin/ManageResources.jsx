@@ -44,6 +44,8 @@ export default function ManageResources() {
 
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [deletingId, setDeletingId] = useState(null)
+  const [editingResource, setEditingResource] = useState(null)
   const [form, setForm] = useState(initialForm)
   const [resourceImage, setResourceImage] = useState(null)
   const [resourceImagePreview, setResourceImagePreview] = useState('')
@@ -94,15 +96,32 @@ export default function ManageResources() {
   const closeModal = () => {
     if (isSaving) return
     setIsModalOpen(false)
+    setEditingResource(null)
     setForm(initialForm)
     setResourceImage(null)
     setResourceImagePreview('')
   }
 
-  const openModal = () => {
+  const openCreateModal = () => {
+    setEditingResource(null)
     setForm(initialForm)
     setResourceImage(null)
     setResourceImagePreview('')
+    setIsModalOpen(true)
+  }
+
+  const openEditModal = (resource) => {
+    setEditingResource(resource)
+    setForm({
+      name: resource.name || '',
+      category: resource.category || CATEGORY_OPTIONS[0],
+      building: resource.building || '',
+      floor: resource.floor || '',
+      capacity: resource.capacity ?? '',
+      status: resource.status || 'AVAILABLE',
+    })
+    setResourceImage(null)
+    setResourceImagePreview(resource.imageUrl || '')
     setIsModalOpen(true)
   }
 
@@ -113,6 +132,7 @@ export default function ManageResources() {
     }
 
     const payload = {
+      resourceCode: editingResource?.resourceCode || '',
       name: form.name.trim(),
       category: form.category,
       building: form.building.trim(),
@@ -134,10 +154,12 @@ export default function ManageResources() {
 
     try {
       setIsSaving(true)
+      const endpoint = editingResource ? `/api/resources/${editingResource.id}` : '/api/resources'
+      const method = editingResource ? 'PUT' : 'POST'
       const res = await apiFetch(
-        '/api/resources',
+        endpoint,
         {
-          method: 'POST',
+          method,
           body: formData,
         },
         token
@@ -147,14 +169,45 @@ export default function ManageResources() {
         throw new Error(await res.text())
       }
 
-      const created = await res.json()
-      setResources((prev) => [created, ...prev])
-      toast.success('Resource added successfully')
+      const saved = await res.json()
+      setResources((prev) => (
+        editingResource
+          ? prev.map((resource) => (resource.id === saved.id ? saved : resource))
+          : [saved, ...prev]
+      ))
+      toast.success(editingResource ? 'Resource updated successfully' : 'Resource added successfully')
       closeModal()
     } catch (err) {
-      toast.error(`Failed to add resource: ${err.message}`)
+      toast.error(`Failed to ${editingResource ? 'update' : 'add'} resource: ${err.message}`)
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  const deleteResource = async (resource) => {
+    const confirmed = window.confirm(`Delete ${resource.name}? This action cannot be undone.`)
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      setDeletingId(resource.id)
+      const res = await apiFetch(
+        `/api/resources/${resource.id}`,
+        { method: 'DELETE' },
+        token
+      )
+
+      if (!res.ok) {
+        throw new Error(await res.text())
+      }
+
+      setResources((prev) => prev.filter((item) => item.id !== resource.id))
+      toast.success('Resource deleted successfully')
+    } catch (err) {
+      toast.error(`Failed to delete resource: ${err.message}`)
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -166,7 +219,7 @@ export default function ManageResources() {
           <p className="text-sm text-primary/50 mt-1">Add and manage campus resources used for student bookings</p>
         </div>
         <button
-          onClick={openModal}
+          onClick={openCreateModal}
           className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors shadow-md shadow-primary/20"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
@@ -221,16 +274,18 @@ export default function ManageResources() {
                 <th className="text-left px-5 py-3.5 text-xs font-semibold text-primary/40 uppercase tracking-wider hidden md:table-cell">Location</th>
                 <th className="text-left px-5 py-3.5 text-xs font-semibold text-primary/40 uppercase tracking-wider hidden sm:table-cell">Capacity</th>
                 <th className="text-left px-5 py-3.5 text-xs font-semibold text-primary/40 uppercase tracking-wider">Status</th>
+                <th className="text-right px-5 py-3.5 text-xs font-semibold text-primary/40 uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-light-border">
               {loading ? (
-                <tr><td colSpan={7} className="px-5 py-8 text-sm text-primary/50">Loading resources...</td></tr>
+                <tr><td colSpan={8} className="px-5 py-8 text-sm text-primary/50">Loading resources...</td></tr>
               ) : filteredResources.length === 0 ? (
-                <tr><td colSpan={7} className="px-5 py-8 text-sm text-primary/50">No resources found</td></tr>
+                <tr><td colSpan={8} className="px-5 py-8 text-sm text-primary/50">No resources found</td></tr>
               ) : (
                 filteredResources.map((resource) => {
                   const normalizedStatus = (resource.status || '').toUpperCase()
+                  const isDeleting = deletingId === resource.id
                   return (
                     <tr key={resource.id} className="hover:bg-light-input/30 transition-colors">
                       <td className="px-5 py-4">
@@ -252,6 +307,24 @@ export default function ManageResources() {
                           {statusLabel(normalizedStatus)}
                         </span>
                       </td>
+                      <td className="px-5 py-4">
+                        <div className="flex justify-end gap-2">
+                          <button
+                            onClick={() => openEditModal(resource)}
+                            disabled={isSaving || isDeleting}
+                            className="px-3 py-1.5 rounded-lg border border-light-border text-sm font-medium text-primary/70 hover:bg-light-input disabled:opacity-60"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            onClick={() => deleteResource(resource)}
+                            disabled={isSaving || isDeleting}
+                            className="px-3 py-1.5 rounded-lg border border-red-200 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
+                          >
+                            {isDeleting ? 'Deleting...' : 'Delete'}
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   )
                 })
@@ -265,8 +338,10 @@ export default function ManageResources() {
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={closeModal}>
           <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
             <div className="px-6 pt-6 pb-4 border-b border-light-border">
-              <h2 className="text-lg font-bold text-primary">Add Resource</h2>
-              <p className="text-sm text-primary/50 mt-1">Create a new resource for student booking</p>
+              <h2 className="text-lg font-bold text-primary">{editingResource ? 'Edit Resource' : 'Add Resource'}</h2>
+              <p className="text-sm text-primary/50 mt-1">
+                {editingResource ? 'Update the selected resource details' : 'Create a new resource for student booking'}
+              </p>
             </div>
 
             <div className="px-6 py-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -281,7 +356,9 @@ export default function ManageResources() {
               </select>
 
               <p className="sm:col-span-2 text-xs text-primary/45 px-1">
-                Resource code will be generated automatically after creation.
+                {editingResource
+                  ? `Resource code: ${editingResource.resourceCode}`
+                  : 'Resource code will be generated automatically after creation.'}
               </p>
 
               <input
@@ -358,7 +435,7 @@ export default function ManageResources() {
                 disabled={isSaving}
                 className="flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold bg-primary text-white hover:bg-primary/90 disabled:opacity-60"
               >
-                {isSaving ? 'Saving...' : 'Add Resource'}
+                {isSaving ? 'Saving...' : editingResource ? 'Save Changes' : 'Add Resource'}
               </button>
             </div>
           </div>
